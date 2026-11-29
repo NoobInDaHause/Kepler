@@ -343,10 +343,10 @@ class Kepler(commands.AutoShardedBot):
     def log_that_log(self) -> None:
         logs_path = Path(__file__).parents[1]
         log_file = logs_path / "logs.log"
-        history_path = logs_path / "log_history"
-        history_path.mkdir(parents=True, exist_ok=True)
 
         if log_file.exists():
+            history_path = logs_path / "log_history"
+            history_path.mkdir(parents=True, exist_ok=True)
             self.log.info("Successfully logged the log file.")
             timestamp = datetime.now(timezone.utc).strftime("%Y-%m-%d, %H-%M-%S")
             log_file.rename(history_path / f"{timestamp}.log")

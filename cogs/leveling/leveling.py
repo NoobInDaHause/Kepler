@@ -13,6 +13,7 @@ from utilities.checks import bot_has_permissions, cooldown, has_permissions
 from utilities.views import PaginatorView
 
 from .leveling_data_manager import LevelingDataBase
+import logging
 
 
 class Leveling(commands.Cog):
@@ -24,6 +25,7 @@ class Leveling(commands.Cog):
         self.bot = bot
         self.db = LevelingDataBase(self.__class__.__name__)
         self.cooldowns: Dict[int, commands.CooldownMapping] = {}
+        self.log = logging.getLogger(f"Kepler.{self.__class__.__name__}")
 
     @staticmethod
     def make_progress_bar(exp: int, threshold: int, length: int = 20) -> str:

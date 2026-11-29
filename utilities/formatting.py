@@ -114,3 +114,8 @@ def format_time(seconds: int) -> str:
         parts.append(f"{remaining} seconds")
 
     return discord.utils._human_join(parts, final="and") or "0 seconds"
+
+
+class dict_no_keyerror(dict):
+    def __missing__(self, key: str) -> str:
+        return "{" + key + "}"

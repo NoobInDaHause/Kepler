@@ -1,5 +1,6 @@
 import platform
 from time import perf_counter
+import logging
 
 import discord
 from discord import app_commands
@@ -20,6 +21,7 @@ class General(commands.Cog):
     def __init__(self, bot: Kepler):
         super().__init__()
         self.bot = bot
+        self.log = logging.getLogger(f"Kepler.{self.__class__.__name__}")
 
     @staticmethod
     def latency_colour(latency_ms: float) -> discord.Colour:

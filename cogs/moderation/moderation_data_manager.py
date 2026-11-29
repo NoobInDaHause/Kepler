@@ -289,25 +289,24 @@ class ModerationDataBase(DataManager):
     async def get_honeypot_settings(
         self, guild_id: int
     ) -> Dict[str, Union[List[int], str, int]]:
-        result = await self.execute(
+        if result := await self.execute(
             "SELECT * FROM honeypot_settings WHERE guild_id = ?",
             (guild_id,),
             select=True,
-        )
-
-        if not result:
+        ):
             return {
-                "enabled": False,
-                "channel_ids": [],
-                "action": "kick",
-                "logchannel_id": None,
+                "enabled": bool(result[1]),
+                "channel_ids": [
+                    int(chan_id)
+                    for chan_id in (result[2].split(",") if result[2] else [])
+                ],
+                "action": result[3],
+                "logchannel_id": result[4],
             }
 
         return {
-            "enabled": bool(result[1]),
-            "channel_ids": [
-                int(chan_id) for chan_id in (result[2].split(",") if result[2] else [])
-            ],
-            "action": result[3],
-            "logchannel_id": result[4],
+            "enabled": False,
+            "channel_ids": [],
+            "action": "kick",
+            "logchannel_id": None,
         }

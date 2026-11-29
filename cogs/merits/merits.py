@@ -9,6 +9,7 @@ from keplerbot import Kepler, KeplerInteraction
 from utilities.checks import bot_has_permissions, has_permissions
 
 from .merits_data_manager import MeritsDataBase
+import logging
 
 
 class Merits(commands.Cog):
@@ -19,6 +20,7 @@ class Merits(commands.Cog):
     def __init__(self, bot: Kepler):
         self.bot = bot
         self.db = MeritsDataBase(self.__class__.__name__)
+        self.log = logging.getLogger(f"Kepker.{self.__class__.__name__}")
 
     async def cog_load(self) -> None:
         await self.db.initialize()

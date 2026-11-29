@@ -30,37 +30,27 @@ class MeritsDataBase(DataManager):
     async def get_guild_data(
         self, guild_id: int
     ) -> Dict[str, Union[int, Dict[str, int], None]]:
-        result = await self.execute(
+        if result := await self.execute(
             "SELECT * FROM guilds WHERE guild_id = ?",
             (guild_id,),
             select=True,
-        )
+        ):
+            return {
+                            "merit_roles": orjson.loads(result[1]),
+                        }
 
-        return (
-            {
-                "merit_roles": orjson.loads(result[1]),
-            }
-            if result
-            else {
+        return {
                 "merit_roles": {},
             }
-        )
 
     async def get_member_data(
         self, guild_id: int, member_id: int
     ) -> Dict[str, Union[int, None]]:
-        result = await self.execute(
+        if result := await self.execute(
             "SELECT * FROM members WHERE guild_id = ? AND member_id = ?",
             (guild_id, member_id),
             select=True,
-        )
+        ):
+            return {"merits": result[2]}
 
-        return (
-            {
-                "merits": result[2],
-            }
-            if result
-            else {
-                "merits": 0,
-            }
-        )
+        return {"merits": 0}

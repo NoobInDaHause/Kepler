@@ -15,6 +15,7 @@ from utilities.transformers import UserTransformer
 from utilities.views import ConfirmationView, PaginatorView
 
 from .views import OwnerView
+import logging
 
 
 class Owner(commands.Cog):
@@ -27,6 +28,7 @@ class Owner(commands.Cog):
     def __init__(self, bot: Kepler):
         super().__init__()
         self.bot = bot
+        self.log = logging.getLogger(f"Kepler.{self.__class__.__name__}")
 
     @staticmethod
     def cog_exists(cog_name: str) -> bool:
