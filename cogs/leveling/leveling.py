@@ -1,4 +1,5 @@
 import contextlib
+import logging
 import math
 import random
 from typing import Dict, List, Literal, Tuple
@@ -13,7 +14,6 @@ from utilities.checks import bot_has_permissions, cooldown, has_permissions
 from utilities.views import PaginatorView
 
 from .leveling_data_manager import LevelingDataBase
-import logging
 
 
 class Leveling(commands.Cog):

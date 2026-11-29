@@ -1,3 +1,4 @@
+import logging
 from typing import Literal, Optional
 
 import discord
@@ -9,7 +10,6 @@ from keplerbot import Kepler, KeplerInteraction
 from utilities.checks import bot_has_permissions, has_permissions
 
 from .merits_data_manager import MeritsDataBase
-import logging
 
 
 class Merits(commands.Cog):

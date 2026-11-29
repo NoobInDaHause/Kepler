@@ -1,3 +1,4 @@
+import logging
 from datetime import datetime, timezone
 from io import BytesIO
 from pathlib import Path
@@ -15,7 +16,6 @@ from utilities.transformers import UserTransformer
 from utilities.views import ConfirmationView, PaginatorView
 
 from .views import OwnerView
-import logging
 
 
 class Owner(commands.Cog):

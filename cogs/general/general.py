@@ -1,6 +1,6 @@
+import logging
 import platform
 from time import perf_counter
-import logging
 
 import discord
 from discord import app_commands

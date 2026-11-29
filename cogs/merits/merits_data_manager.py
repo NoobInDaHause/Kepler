@@ -36,12 +36,12 @@ class MeritsDataBase(DataManager):
             select=True,
         ):
             return {
-                            "merit_roles": orjson.loads(result[1]),
-                        }
+                "merit_roles": orjson.loads(result[1]),
+            }
 
         return {
-                "merit_roles": {},
-            }
+            "merit_roles": {},
+        }
 
     async def get_member_data(
         self, guild_id: int, member_id: int
