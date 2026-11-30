@@ -6,8 +6,9 @@ import discord
 from discord import app_commands
 from discord.ext import commands
 
-from .interaction import KeplerInteraction
 from utilities.views import PaginatorView
+
+from .interaction import KeplerInteraction
 
 if TYPE_CHECKING:
     from .bot import Kepler
@@ -82,11 +83,7 @@ class HelpSlashCommand:
             collect_commands(command)
 
         requested_cog_name = next(
-            (
-                name
-                for name, loaded_cog in self.bot.cogs.items()
-                if loaded_cog is cog
-            ),
+            (name for name, loaded_cog in self.bot.cogs.items() if loaded_cog is cog),
             None,
         )
         cog_fields: List[Tuple[str, str]] = []
