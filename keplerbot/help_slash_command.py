@@ -118,7 +118,9 @@ class HelpSlashCommand:
         pages: List[discord.Embed] = []
         bot_name = self.bot.user.display_name if self.bot.user else "Kepler"
         title = f"{bot_name} Help"
-        page_description = "Commands are grouped by cog. Use `/help command:<name>` for details."
+        page_description = (
+            "Commands are grouped by cog. Use `/help command:<name>` for details."
+        )
         embed = discord.Embed(
             title=title,
             description=page_description,
