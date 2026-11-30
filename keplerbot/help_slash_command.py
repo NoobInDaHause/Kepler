@@ -1,11 +1,13 @@
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, List, Optional, Union
+from typing import TYPE_CHECKING, Dict, List, Optional, Union
 
 import discord
 from discord import app_commands
+from discord.ext import commands
 
 from .interaction import KeplerInteraction
+from utilities.views import PaginatorView
 
 if TYPE_CHECKING:
     from .bot import Kepler
@@ -20,43 +22,107 @@ class HelpSlashCommand:
             callback=self.callback,
         )
 
-    @app_commands.describe(command="The slash command to view.")
+    @app_commands.describe(command="The slash command or cog to view.")
     async def callback(
         self,
         interaction: KeplerInteraction,
         command: Optional[str] = None,
     ) -> None:
         if command:
+            cog = next(
+                (
+                    loaded_cog
+                    for cog_name, loaded_cog in self.bot.cogs.items()
+                    if cog_name.casefold() == command.strip().casefold()
+                ),
+                None,
+            )
+            if cog is not None:
+                await self.send_cog_help(interaction, cog)
+                return
+
             await self.send_command_help(interaction, command)
             return
 
         await self.send_bot_help(interaction)
 
     async def send_bot_help(self, interaction: KeplerInteraction) -> None:
-        commands = self.bot.tree.get_commands()
-        embed = discord.Embed(
-            title=f"{self.bot.user.display_name if self.bot.user else 'Kepler'} Help",
-            description="Use `/help command:<command name>` for details.",
-            colour=self.bot.colour,
+        pages = self.get_command_pages()
+        await PaginatorView(interaction, pages).start()
+
+    async def send_cog_help(
+        self, interaction: KeplerInteraction, cog: commands.Cog
+    ) -> None:
+        pages = self.get_command_pages(cog)
+        await PaginatorView(interaction, pages).start()
+
+    def get_command_pages(
+        self, cog: Optional[commands.Cog] = None
+    ) -> List[discord.Embed]:
+        cog_names = {id(cog): name for name, cog in self.bot.cogs.items()}
+        commands_by_cog: Dict[str, List[app_commands.Command]] = {}
+
+        def collect_commands(
+            command: Union[app_commands.Command, app_commands.Group],
+            cog_name: Optional[str] = None,
+        ) -> None:
+            binding = getattr(command, "binding", None)
+            cog_name = cog_names.get(id(binding), cog_name)
+
+            if isinstance(command, app_commands.Group):
+                for subcommand in command.commands:
+                    collect_commands(subcommand, cog_name)
+                return
+
+            commands_by_cog.setdefault(cog_name or "Other", []).append(command)
+
+        for command in self.bot.tree.get_commands():
+            collect_commands(command)
+
+        pages: List[discord.Embed] = []
+        bot_name = self.bot.user.display_name if self.bot.user else "Kepler"
+        requested_cog_name = next(
+            (
+                name
+                for name, loaded_cog in self.bot.cogs.items()
+                if loaded_cog is cog
+            ),
+            None,
         )
+        for cog_name, commands in sorted(
+            commands_by_cog.items(), key=lambda item: item[0].casefold()
+        ):
+            if cog is not None and cog_name != requested_cog_name:
+                continue
 
-        for top_command in sorted(commands, key=lambda item: item.name):
-            if isinstance(top_command, app_commands.Group):
-                subcommands = ", ".join(
-                    f"`/{top_command.qualified_name} {subcommand.name}`"
-                    for subcommand in top_command.commands
+            commands.sort(key=lambda command: command.qualified_name.casefold())
+            for start in range(0, len(commands), 20):
+                embed = discord.Embed(
+                    title=f"{bot_name} Help - {cog_name}",
+                    description="Use `/help command:<command name>` for details.",
+                    colour=self.bot.colour,
                 )
-                value = subcommands or "No subcommands."
-            else:
-                value = top_command.description or "No description provided."
+                for command in commands[start : start + 20]:
+                    embed.add_field(
+                        name=f"/{command.qualified_name}",
+                        value=command.description or "No description provided.",
+                        inline=False,
+                    )
+                pages.append(embed)
 
-            embed.add_field(
-                name=f"/{top_command.qualified_name}",
-                value=value[:1024],
-                inline=False,
+        for page_number, embed in enumerate(pages, start=1):
+            embed.set_footer(text=f"Page {page_number}/{len(pages)}")
+
+        if not pages:
+            pages.append(
+                discord.Embed(
+                    title=f"{bot_name} Help",
+                    description="No slash commands are available.",
+                    colour=self.bot.colour,
+                )
             )
 
-        await interaction.response_or_followup(embed=embed)
+        return pages
 
     async def send_command_help(
         self, interaction: KeplerInteraction, command_name: str
@@ -84,7 +150,10 @@ class HelpSlashCommand:
 
         if selected is None:
             await interaction.response_or_followup(
-                content=f"Could not find the slash command `/{' '.join(command_parts)}`.",
+                content=(
+                    "Could not find a slash command or cog named "
+                    f"`{' '.join(command_parts)}`."
+                ),
             )
             return
 
