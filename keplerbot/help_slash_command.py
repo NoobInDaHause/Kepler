@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Dict, List, Optional, Union
+from typing import TYPE_CHECKING, Dict, List, Optional, Tuple, Union
 
 import discord
 from discord import app_commands
@@ -60,7 +60,9 @@ class HelpSlashCommand:
         self, cog: Optional[commands.Cog] = None
     ) -> List[discord.Embed]:
         cog_names = {id(cog): name for name, cog in self.bot.cogs.items()}
-        commands_by_cog: Dict[str, List[app_commands.Command]] = {}
+        commands_by_cog: Dict[str, List[app_commands.Command]] = {
+            name: [] for name in self.bot.cogs
+        }
 
         def collect_commands(
             command: Union[app_commands.Command, app_commands.Group],
@@ -79,8 +81,6 @@ class HelpSlashCommand:
         for command in self.bot.tree.get_commands():
             collect_commands(command)
 
-        pages: List[discord.Embed] = []
-        bot_name = self.bot.user.display_name if self.bot.user else "Kepler"
         requested_cog_name = next(
             (
                 name
@@ -89,6 +89,7 @@ class HelpSlashCommand:
             ),
             None,
         )
+        cog_fields: List[Tuple[str, str]] = []
         for cog_name, commands in sorted(
             commands_by_cog.items(), key=lambda item: item[0].casefold()
         ):
@@ -96,31 +97,57 @@ class HelpSlashCommand:
                 continue
 
             commands.sort(key=lambda command: command.qualified_name.casefold())
-            for start in range(0, len(commands), 20):
-                embed = discord.Embed(
-                    title=f"{bot_name} Help - {cog_name}",
-                    description="Use `/help command:<command name>` for details.",
-                    colour=self.bot.colour,
-                )
-                for command in commands[start : start + 20]:
-                    embed.add_field(
-                        name=f"/{command.qualified_name}",
-                        value=command.description or "No description provided.",
-                        inline=False,
-                    )
+            field_name = cog_name
+            field_lines: List[str] = []
+            field_length = 0
+            for command in commands:
+                description = command.description or "No description provided."
+                line = f"`/{command.qualified_name}` - {description}"
+                line_length = len(line) + bool(field_lines)
+                if field_length + line_length > 1024:
+                    cog_fields.append((field_name, "\n".join(field_lines)))
+                    field_name = f"{cog_name} (continued)"
+                    field_lines = []
+                    field_length = 0
+                    line_length = len(line)
+                field_lines.append(line)
+                field_length += line_length
+
+            if field_lines:
+                cog_fields.append((field_name, "\n".join(field_lines)))
+            elif not commands:
+                cog_fields.append((cog_name, "No slash commands."))
+
+        pages: List[discord.Embed] = []
+        bot_name = self.bot.user.display_name if self.bot.user else "Kepler"
+        title = f"{bot_name} Help"
+        page_description = "Commands are grouped by cog. Use `/help command:<name>` for details."
+        embed = discord.Embed(
+            title=title,
+            description=page_description,
+            colour=self.bot.colour,
+        )
+        embed_length = len(title) + len(page_description)
+
+        for field_name, field_value in cog_fields:
+            field_length = len(field_name) + len(field_value)
+            if len(embed.fields) >= 25 or embed_length + field_length > 5900:
                 pages.append(embed)
-
-        for page_number, embed in enumerate(pages, start=1):
-            embed.set_footer(text=f"Page {page_number}/{len(pages)}")
-
-        if not pages:
-            pages.append(
-                discord.Embed(
-                    title=f"{bot_name} Help",
-                    description="No slash commands are available.",
+                embed = discord.Embed(
+                    title=title,
+                    description=page_description,
                     colour=self.bot.colour,
                 )
-            )
+                embed_length = len(title) + len(page_description)
+
+            embed.add_field(name=field_name, value=field_value, inline=False)
+            embed_length += field_length
+
+        if embed.fields or not pages:
+            pages.append(embed)
+
+        for page_number, page in enumerate(pages, start=1):
+            page.set_footer(text=f"Page {page_number}/{len(pages)}")
 
         return pages
 

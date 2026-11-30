@@ -90,7 +90,7 @@ class PaginatorView(discord.ui.View):
         self.update_button_states()
         await interaction.response.edit_message(content=content, embed=embed, view=self)
 
-    @discord.ui.button(label="⏮", style=discord.ButtonStyle.secondary)
+    @discord.ui.button(label="⏮", style=discord.ButtonStyle.primary)
     async def first_page_button(
         self, interaction: KeplerInteraction, _button: discord.ui.Button
     ) -> None:
@@ -122,7 +122,7 @@ class PaginatorView(discord.ui.View):
     ) -> None:
         await self.update_page(interaction, self.current_page + 1)
 
-    @discord.ui.button(label="⏭", style=discord.ButtonStyle.secondary)
+    @discord.ui.button(label="⏭", style=discord.ButtonStyle.primary)
     async def last_page_button(
         self, interaction: KeplerInteraction, _button: discord.ui.Button
     ) -> None:
