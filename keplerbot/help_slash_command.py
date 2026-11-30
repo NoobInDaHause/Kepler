@@ -11,85 +11,33 @@ if TYPE_CHECKING:
     from .bot import Kepler
 
 
-def create_help_slash_command(bot: Kepler) -> app_commands.Command:
-    @app_commands.command(name="help", description="Help! Hilfe! Hjalp! Tulong!")
+class HelpSlashCommand:
+    def __init__(self, bot: Kepler) -> None:
+        self.bot = bot
+        self.command = app_commands.Command(
+            name="help",
+            description="Help! Hilfe! Hjalp! Tulong!",
+            callback=self.callback,
+        )
+
     @app_commands.describe(command="The slash command to view.")
-    async def help_command(
+    async def callback(
+        self,
         interaction: KeplerInteraction,
         command: Optional[str] = None,
     ) -> None:
-        commands = bot.tree.get_commands()
-
         if command:
-            command_parts = command.strip().lower().split()
-            selected: Optional[Union[app_commands.Command, app_commands.Group]] = None
-            current_commands = commands
-
-            for index, command_name in enumerate(command_parts):
-                selected = next(
-                    (
-                        candidate
-                        for candidate in current_commands
-                        if candidate.name.lower() == command_name
-                    ),
-                    None,
-                )
-                if selected is None:
-                    break
-                if index < len(command_parts) - 1:
-                    if not isinstance(selected, app_commands.Group):
-                        selected = None
-                        break
-                    current_commands = selected.commands
-
-            if selected is None:
-                await interaction.response_or_followup(
-                    content=f"Could not find the slash command `/{' '.join(command_parts)}`.",
-                    ephemeral=True,
-                )
-                return
-
-            if isinstance(selected, app_commands.Group):
-                subcommands = [
-                    f"`/{selected.qualified_name} {subcommand.name}` - {subcommand.description}"
-                    for subcommand in selected.commands
-                ]
-                description = (
-                    "\n".join(subcommands)
-                    if subcommands
-                    else "This command group has no subcommands."
-                )
-                embed = discord.Embed(
-                    title=f"/{selected.qualified_name}",
-                    description=description,
-                    colour=bot.colour,
-                )
-            else:
-                parameters: List[str] = []
-                for parameter in getattr(selected, "parameters", []):
-                    parameter: app_commands.Parameter
-                    parameters.append(
-                        f"<{parameter.name}: {parameter.type.name}>"
-                        if parameter.required
-                        else f"[{parameter.name}: {parameter.type.name}]"
-                    )
-                usage = f"/{selected.qualified_name}"
-                if parameters:
-                    usage += f" {' '.join(parameters)}"
-
-                embed = discord.Embed(
-                    title=usage,
-                    description=selected.description or "No description provided.",
-                    colour=bot.colour,
-                )
-
-            await interaction.response_or_followup(embed=embed, ephemeral=True)
+            await self.send_command_help(interaction, command)
             return
 
+        await self.send_bot_help(interaction)
+
+    async def send_bot_help(self, interaction: KeplerInteraction) -> None:
+        commands = self.bot.tree.get_commands()
         embed = discord.Embed(
-            title=f"{bot.user.display_name if bot.user else 'Kepler'} Help",
+            title=f"{self.bot.user.display_name if self.bot.user else 'Kepler'} Help",
             description="Use `/help command:<command name>` for details.",
-            colour=bot.colour,
+            colour=self.bot.colour,
         )
 
         for top_command in sorted(commands, key=lambda item: item.name):
@@ -108,6 +56,70 @@ def create_help_slash_command(bot: Kepler) -> app_commands.Command:
                 inline=False,
             )
 
-        await interaction.response_or_followup(embed=embed, ephemeral=True)
+        await interaction.response_or_followup(embed=embed)
 
-    return help_command
+    async def send_command_help(
+        self, interaction: KeplerInteraction, command_name: str
+    ) -> None:
+        command_parts = command_name.strip().lower().split()
+        selected: Optional[Union[app_commands.Command, app_commands.Group]] = None
+        current_commands = self.bot.tree.get_commands()
+
+        for index, name in enumerate(command_parts):
+            selected = next(
+                (
+                    candidate
+                    for candidate in current_commands
+                    if candidate.name.lower() == name
+                ),
+                None,
+            )
+            if selected is None:
+                break
+            if index < len(command_parts) - 1:
+                if not isinstance(selected, app_commands.Group):
+                    selected = None
+                    break
+                current_commands = selected.commands
+
+        if selected is None:
+            await interaction.response_or_followup(
+                content=f"Could not find the slash command `/{' '.join(command_parts)}`.",
+            )
+            return
+
+        if isinstance(selected, app_commands.Group):
+            subcommands = [
+                f"`/{selected.qualified_name} {subcommand.name}` - {subcommand.description}"
+                for subcommand in selected.commands
+            ]
+            description = (
+                "\n".join(subcommands)
+                if subcommands
+                else "This command group has no subcommands."
+            )
+            embed = discord.Embed(
+                title=f"/{selected.qualified_name}",
+                description=description,
+                colour=self.bot.colour,
+            )
+        else:
+            parameters: List[str] = []
+            for parameter in getattr(selected, "parameters", []):
+                parameter: app_commands.Parameter
+                parameters.append(
+                    f"<{parameter.name}: {parameter.type.name}>"
+                    if parameter.required
+                    else f"[{parameter.name}: {parameter.type.name}]"
+                )
+            usage = f"/{selected.qualified_name}"
+            if parameters:
+                usage += f" {' '.join(parameters)}"
+
+            embed = discord.Embed(
+                title=usage,
+                description=selected.description or "No description provided.",
+                colour=self.bot.colour,
+            )
+
+        await interaction.response_or_followup(embed=embed)

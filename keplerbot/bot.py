@@ -10,7 +10,7 @@ import orjson
 from discord.ext import commands
 from packaging.version import Version
 
-from .help_slash_command import create_help_slash_command
+from .help_slash_command import HelpSlashCommand
 from .settings import IS_DEV, PROJECT_ROOT, Settings
 from .tree import KeplerTree
 
@@ -44,6 +44,8 @@ class Kepler(commands.AutoShardedBot):
         self.unloaded_cogs = settings.unloaded_cogs
         self.log = logging.getLogger("Kepler")
         self.exit_code = 0
+        self.help_slash_command = HelpSlashCommand(self)
+        self.tree.add_command(self.help_slash_command.command)
 
     @property
     def colour(self) -> discord.Colour:
@@ -216,7 +218,6 @@ class Kepler(commands.AutoShardedBot):
         await self.change_presence(activity=activity, status=status)
 
     async def setup_hook(self) -> None:
-        self.tree.add_command(create_help_slash_command(self))
         app_info = await self.application_info()
         members = app_info.team.members if app_info.team else [app_info.owner]
         self.owner_ids = {member.id for member in members}
