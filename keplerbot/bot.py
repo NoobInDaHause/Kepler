@@ -10,6 +10,7 @@ import orjson
 from discord.ext import commands
 from packaging.version import Version
 
+from .help_slash_command import create_help_slash_command
 from .settings import IS_DEV, PROJECT_ROOT, Settings
 from .tree import KeplerTree
 
@@ -215,6 +216,7 @@ class Kepler(commands.AutoShardedBot):
         await self.change_presence(activity=activity, status=status)
 
     async def setup_hook(self) -> None:
+        self.tree.add_command(create_help_slash_command(self))
         app_info = await self.application_info()
         members = app_info.team.members if app_info.team else [app_info.owner]
         self.owner_ids = {member.id for member in members}
