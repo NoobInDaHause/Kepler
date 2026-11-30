@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import inspect
-
 from typing import TYPE_CHECKING, List, Optional, Union
 
 import discord
@@ -17,6 +16,7 @@ if TYPE_CHECKING:
 
 class NextEmbed(Exception):
     pass
+
 
 class HelpSlashCommand:
     """
@@ -44,18 +44,14 @@ class HelpSlashCommand:
                 return [
                     argument.split("=", 1)[0].strip().replace("_", " ").title()
                     for argument in arguments.split(",")
-                    if "=" in argument
-                    and argument.split("=", 1)[1].strip() == "True"
+                    if "=" in argument and argument.split("=", 1)[1].strip() == "True"
                 ]
         return []
 
     def get_bot_permissions(
-        self,
-        command: Union[app_commands.Command, app_commands.Group]
+        self, command: Union[app_commands.Command, app_commands.Group]
     ) -> Optional[str]:
-        permissions = self.get_decorator_permissions(
-            command, "bot_has_permissions"
-        )
+        permissions = self.get_decorator_permissions(command, "bot_has_permissions")
         return (
             discord.utils._human_join(sorted(permissions), final="and")
             if permissions
@@ -63,15 +59,12 @@ class HelpSlashCommand:
         )
 
     def get_user_permissions(
-        self,
-        command: Union[app_commands.Command, app_commands.Group]
+        self, command: Union[app_commands.Command, app_commands.Group]
     ) -> Optional[str]:
         source_lines = inspect.getsource(command.callback).splitlines()
         permissions = [
             f"**{permission}**"
-            for permission in self.get_decorator_permissions(
-                command, "has_permissions"
-            )
+            for permission in self.get_decorator_permissions(command, "has_permissions")
         ]
 
         if any(line.strip().startswith("@is_owner") for line in source_lines):
@@ -81,12 +74,12 @@ class HelpSlashCommand:
 
     @staticmethod
     def get_command_cooldown(
-        command: Union[app_commands.Command, app_commands.Group]
+        command: Union[app_commands.Command, app_commands.Group],
     ) -> Optional[str]:
         for line in inspect.getsource(command.callback).splitlines():
             line = line.strip()
             if line.startswith("@cooldown("):
-                args = line[len("@cooldown("):].split(")", 1)[0].split(",")
+                args = line[len("@cooldown(") :].split(")", 1)[0].split(",")
                 if len(args) >= 2:
                     rate, per = float(args[0]), float(args[1])
                     uses = "use" if rate == 1 else "uses"
