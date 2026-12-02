@@ -45,7 +45,6 @@ class Kepler(commands.AutoShardedBot):
         self.log = logging.getLogger("Kepler")
         self.exit_code = 0
         self.help_slash_command = HelpSlashCommand(self)
-        self.tree.add_command(self.help_slash_command.command)
 
     @property
     def colour(self) -> discord.Colour:
