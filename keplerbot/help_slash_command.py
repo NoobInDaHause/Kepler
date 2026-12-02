@@ -114,7 +114,34 @@ class HelpSlashCommand:
                 return False
 
             try:
-                return await command._check_can_run(interaction)
+                if (
+                    command.parent is not None
+                    and command.parent is not command.binding
+                    and not await discord.utils.maybe_coroutine(
+                        command.parent.interaction_check, interaction
+                    )
+                ):
+                    return False
+
+                if command.binding is not None:
+                    check = getattr(command.binding, "interaction_check", None)
+                    if check and not await discord.utils.maybe_coroutine(
+                        check, interaction
+                    ):
+                        return False
+
+                for check in command.checks:
+                    if getattr(check, "__kepler_is_cooldown_check__", False):
+                        continue
+                    try:
+                        can_run = await discord.utils.maybe_coroutine(
+                            check, interaction
+                        )
+                    except app_commands.CommandOnCooldown:
+                        continue
+                    if not can_run:
+                        return False
+                return True
             except app_commands.CheckFailure:
                 return False
 
@@ -326,8 +353,8 @@ class HelpSlashCommand:
                 interaction.client.cogs.values(), key=lambda cog: cog.qualified_name
             )
         ]
-        cog_command_names = {
-            command.name for _, commands in cogs for command in commands
+        cog_command_ids = {
+            id(command) for _, commands in cogs for command in commands
         }
 
         for cog, commands in cogs:
@@ -348,7 +375,7 @@ class HelpSlashCommand:
             command
             for command in interaction.client.tree.get_commands()
             if isinstance(command, (app_commands.Command, app_commands.Group))
-            and command.name not in cog_command_names
+            and id(command) not in cog_command_ids
         ]
         if cmds := await self.filter_commands(
             interaction, standalone_commands, sort=True

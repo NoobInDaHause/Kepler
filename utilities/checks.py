@@ -431,6 +431,7 @@ def _create_cooldown_decorator(
 
         raise CommandOnCooldown(bucket, retry_after)
 
+    setattr(predicate, "__kepler_is_cooldown_check__", True)
     return check(predicate)
 
 
