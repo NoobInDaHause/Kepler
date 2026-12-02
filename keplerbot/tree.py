@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import logging
 from datetime import datetime, timedelta, timezone
-from typing import TYPE_CHECKING, Optional
+from typing import TYPE_CHECKING, List, Optional
 
 import discord
 from discord import app_commands
@@ -131,7 +131,7 @@ class KeplerTree(app_commands.CommandTree):
 
     async def sync(
         self, guild: Optional[discord.Object] = None
-    ) -> list[app_commands.AppCommand]:
+    ) -> List[app_commands.AppCommand]:
         """Syncs the command tree with Discord.
 
         Parameters
@@ -141,7 +141,7 @@ class KeplerTree(app_commands.CommandTree):
 
         Returns
         -------
-        list[app_commands.AppCommand]
+        List[app_commands.AppCommand]
             The list of synced commands.
         """
         self.log.info("Syncing commands...")
