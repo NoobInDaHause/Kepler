@@ -202,7 +202,9 @@ class HelpSlashCommand:
                     self._format_help_command(command, bot_name) for command in cmds
                 )
                 pages = pagify(command_text, page_length=1024)
-                self._add_cog_help_fields(interaction, embeds, cog.qualified_name, pages)
+                self._add_cog_help_fields(
+                    interaction, embeds, cog.qualified_name, pages
+                )
 
         self._finalize_help_embeds(interaction, embeds)
         await PaginatorView(interaction, embeds, timeout=60.0).start()
