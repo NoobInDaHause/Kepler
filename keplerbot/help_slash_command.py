@@ -353,9 +353,7 @@ class HelpSlashCommand:
                 interaction.client.cogs.values(), key=lambda cog: cog.qualified_name
             )
         ]
-        cog_command_ids = {
-            id(command) for _, commands in cogs for command in commands
-        }
+        cog_command_ids = {id(command) for _, commands in cogs for command in commands}
 
         for cog, commands in cogs:
             if cmds := await self.filter_commands(
