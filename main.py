@@ -64,6 +64,12 @@ async def run_bot() -> int:
 
 
 if __name__ == "__main__":
-    exit_code = asyncio.run(run_bot())
+    try:
+        exit_code = asyncio.run(run_bot())
+    except KeyboardInterrupt:
+        log = logging.getLogger("Kepler")
+        log.info("Bot shutdown requested via KeyboardInterrupt. Exiting...")
+        exit_code = 0
+
     delattr(discord.Interaction, "response_or_followup")
     raise SystemExit(exit_code)
