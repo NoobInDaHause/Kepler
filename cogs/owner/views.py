@@ -95,6 +95,10 @@ OWNER_COMMANDS = (
             CommandArgument("Status name (optional)", "Required when activity is set"),
         ),
     ),
+    OwnerCommand(
+        "synccommands",
+        "Syncs the bot's slash commands with Discord.",
+    ),
 )
 
 NUMBER_EMOJIS = (
@@ -326,6 +330,14 @@ class OwnerView(discord.ui.View):
                 await self.cog.update_bot_status(interaction, argument)
                 interaction.client.save_settings()
                 return
+
+            if name == "synccommands":
+                await interaction.client.tree.sync()
+                await interaction.response_or_followup(
+                    content="Commands synced with Discord."
+                )
+                return
+
         except ValueError as error:
             await interaction.response_or_followup(content=str(error))
 
