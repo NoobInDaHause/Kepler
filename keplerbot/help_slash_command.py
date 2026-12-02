@@ -37,10 +37,20 @@ class HelpSlashCommand:
         interaction: KeplerInteraction,
         command_or_cog: Optional[str] = None,
     ) -> None:
-        if cog := interaction.client.get_cog(command_or_cog):
-            await self.send_cog_help(interaction, cog)
+        if not command_or_cog:
+            return await self.send_bot_help(interaction)
 
-        await self.send_bot_help(interaction)
+        if cog := interaction.client.get_cog(command_or_cog):
+            return await self.send_cog_help(interaction, cog)
+
+        if command := interaction.client.tree.get_command(command_or_cog):
+            if isinstance(command, app_commands.Group):
+                return await self.send_group_help(interaction, command)
+            return await self.send_command_help(interaction, command)
+
+        await interaction.response_or_followup(
+            f'Command or cog "{command_or_cog}" not found.'
+        )
 
     async def filter_commands(
         self,
@@ -139,11 +149,60 @@ class HelpSlashCommand:
     def _format_help_command(
         command: Union[app_commands.Command, app_commands.Group],
         bot_name: str,
+        qualified: bool = True,
     ) -> str:
         description = command.description or ""
         summary = description.split("\n\n")[0].replace("[botname]", bot_name)
-        text = f"`{command.qualified_name:<15}:` {summary}"
+        name = command.qualified_name if qualified else command.name
+        text = f"`{name:<15}:` {summary}"
         return f"{text[:66]}..." if len(text) > 69 else text
+
+    def _create_command_help_embed(
+        self,
+        interaction: KeplerInteraction,
+        command: Union[app_commands.Command, app_commands.Group],
+    ) -> discord.Embed:
+        bot_name = interaction.client.user.name
+        description = command.description or ""
+        title, _, details = description.partition("\n\n")
+        embed = discord.Embed(
+            description=f"```properties\nSyntax: /{command.qualified_name}\n```",
+            colour=interaction.client.colour,
+        )
+
+        if description:
+            embed.add_field(
+                name=title.replace("[botname]", bot_name),
+                value=(details or self.invis_character).replace("[botname]", bot_name),
+                inline=False,
+            )
+
+        if isinstance(command, app_commands.Command):
+            if cooldown := self.get_command_cooldown(command):
+                embed.add_field(name="Cooldown(s):", value=cooldown, inline=False)
+
+            permissions = []
+            if bot_permissions := self.get_bot_permissions(command):
+                permissions.append(f"`Bot`: {bot_permissions}")
+            if user_permissions := self.get_user_permissions(command):
+                permissions.append(f"`User`: {user_permissions}")
+            if permissions:
+                embed.add_field(
+                    name="Permission(s):",
+                    value="\n".join(permissions),
+                    inline=False,
+                )
+
+        return embed
+
+    @staticmethod
+    def _set_help_author(
+        interaction: KeplerInteraction, embed: discord.Embed
+    ) -> None:
+        embed.set_author(
+            name=f"{interaction.client.user.name} Help Menu",
+            icon_url=interaction.client.user.display_avatar.url,
+        )
 
     def _add_help_field(
         self,
@@ -182,19 +241,22 @@ class HelpSlashCommand:
             embed.set_footer(
                 text="Type /help <cog_or_command> for more info on a Cog or Command."
             )
-            embed.set_author(
-                name=f"{interaction.client.user.name} Help Menu",
-                icon_url=interaction.client.user.display_avatar.url,
-            )
+            self._set_help_author(interaction, embed)
             embed.title = f"Page ({index}/{len(embeds)})"
 
     async def send_bot_help(self, interaction: KeplerInteraction) -> None:
         embeds = [self._create_help_embed(interaction)]
         bot_name = interaction.client.user.name
+        cogs = sorted(
+            interaction.client.cogs.values(), key=lambda cog: cog.qualified_name
+        )
+        cog_command_names = {
+            command.name
+            for cog in cogs
+            for command in cog.get_app_commands()
+        }
 
-        for cog in sorted(
-            interaction.client.cogs.values(), key=lambda c: c.qualified_name
-        ):
+        for cog in cogs:
             if cmds := await self.filter_commands(
                 interaction,
                 cog.get_app_commands(),
@@ -208,6 +270,25 @@ class HelpSlashCommand:
                     interaction, embeds, cog.qualified_name, pages
                 )
 
+        standalone_commands = [
+            command
+            for command in interaction.client.tree.get_commands()
+            if isinstance(command, (app_commands.Command, app_commands.Group))
+            and command.name not in cog_command_names
+        ]
+        if cmds := await self.filter_commands(
+            interaction, standalone_commands, sort=True
+        ):
+            command_text = "\n".join(
+                self._format_help_command(command, bot_name) for command in cmds
+            )
+            self._add_cog_help_fields(
+                interaction,
+                embeds,
+                "Uncategorized",
+                pagify(command_text, page_length=1024),
+            )
+
         self._finalize_help_embeds(interaction, embeds)
         await PaginatorView(interaction, embeds, timeout=60.0).start()
 
@@ -218,18 +299,15 @@ class HelpSlashCommand:
             interaction, cog.get_app_commands(), sort=True
         )
 
-        list_str = [
+        command_lines = [
             self._format_help_command(command, interaction.client.user.name)
             for command in real_filtered
         ]
 
-        descs = cog.description.split("\n")
-        title, desc = (
-            (descs[0], self.invis_character)
-            if len(descs) == 1
-            else (descs.pop(0), "\n".join(descs))
-        )
         bot_name = interaction.client.user.name
+        title, separator, desc = cog.description.partition("\n")
+        if not separator:
+            desc = self.invis_character
         title = title.replace("[botname]", bot_name)
         desc = desc.replace("[botname]", bot_name)
         embeds = [
@@ -238,8 +316,8 @@ class HelpSlashCommand:
             )
         ]
 
-        if list_str:
-            pagified = pagify("\n".join(list_str), page_length=1024)
+        if command_lines:
+            pagified = pagify("\n".join(command_lines), page_length=1024)
             first_item = pagified.pop(0)
             embeds[0].add_field(name="__Command(s):__", value=first_item, inline=False)
             embeds.extend(
@@ -255,9 +333,55 @@ class HelpSlashCommand:
                 text=f"Page ({index}/{len(embeds)}) | Type /help <cog> "
                 "or <command> for more info on a Cog or Command."
             )
-            embed.set_author(
-                name=f"{interaction.client.user.name} Help Menu",
-                icon_url=interaction.client.user.display_avatar.url,
+            self._set_help_author(interaction, embed)
+
+        await PaginatorView(interaction, embeds, timeout=60.0).start()
+
+    async def send_command_help(
+        self,
+        interaction: KeplerInteraction,
+        command: app_commands.Command,
+    ) -> None:
+        embed = self._create_command_help_embed(interaction, command)
+        embed.set_footer(
+            text="Type /help <cog_or_command> for more info on a Cog or Command."
+        )
+        self._set_help_author(interaction, embed)
+        await PaginatorView(interaction, [embed], timeout=60.0).start()
+
+    async def send_group_help(
+        self, interaction: KeplerInteraction, group: app_commands.Group
+    ) -> None:
+        commands = await self.filter_commands(interaction, group.commands, sort=True)
+        lines = [
+            self._format_help_command(
+                command,
+                interaction.client.user.name,
+                qualified=False,
             )
+            for command in commands
+        ]
+        embeds = [self._create_command_help_embed(interaction, group)]
+
+        if lines:
+            pages = pagify("\n".join(lines), page_length=1024)
+            embeds[0].add_field(
+                name="__Subcommand(s):__", value=pages[0], inline=False
+            )
+            embeds.extend(
+                discord.Embed(
+                    title="__Subcommand(s) (continued):__",
+                    description=page,
+                    colour=interaction.client.colour,
+                )
+                for page in pages[1:]
+            )
+
+        for index, embed in enumerate(embeds, 1):
+            embed.set_footer(
+                text=f"Page ({index}/{len(embeds)}) | Type /help "
+                "<cog_or_command> for more info on a Cog or Command."
+            )
+            self._set_help_author(interaction, embed)
 
         await PaginatorView(interaction, embeds, timeout=60.0).start()
