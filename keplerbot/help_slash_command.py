@@ -7,7 +7,7 @@ import discord
 from discord import app_commands
 from discord.ext import commands
 
-from utilities.checks import cooldown
+from utilities.checks import bot_has_permissions, cooldown
 from utilities.formatting import format_time, pagify
 from utilities.views import PaginatorView
 
@@ -33,7 +33,8 @@ class HelpSlashCommand:
         self.invis_character = "‎"
 
     @app_commands.describe(command_or_cog="The slash command or cog to get help from.")
-    @cooldown(1, 3.0, key=lambda i: (i.guild.id, i.user.id))
+    @cooldown(1, 3.0, key=lambda i: i.user.id)
+    @bot_has_permissions(embed_links=True)
     async def callback(
         self,
         interaction: KeplerInteraction,
