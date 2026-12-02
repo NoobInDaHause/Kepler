@@ -83,6 +83,15 @@ class HelpSlashCommand:
         return filtered
 
     @staticmethod
+    def _get_cog_app_commands(
+        cog: commands.Cog,
+    ) -> List[Union[app_commands.Command, app_commands.Group]]:
+        if isinstance(cog, commands.GroupCog):
+            group = cog.__cog_app_commands_group__
+            return [group] if group is not None else []
+        return cog.get_app_commands()
+
+    @staticmethod
     def get_decorator_permissions(
         command: Union[app_commands.Command, app_commands.Group],
         decorator: str,
@@ -146,17 +155,40 @@ class HelpSlashCommand:
             colour=interaction.client.colour,
         )
 
-    @staticmethod
     def _format_help_command(
+        self,
         command: Union[app_commands.Command, app_commands.Group],
         bot_name: str,
         qualified: bool = True,
+        include_parameters: bool = False,
     ) -> str:
         description = command.description or ""
         summary = description.split("\n\n")[0].replace("[botname]", bot_name)
-        name = command.qualified_name if qualified else command.name
+        if include_parameters:
+            name = self._format_command_syntax(command, qualified)
+        else:
+            name = command.qualified_name if qualified else command.name
         text = f"`{name:<15}:` {summary}"
+        if include_parameters:
+            return text
         return f"{text[:66]}..." if len(text) > 69 else text
+
+    @staticmethod
+    def _format_command_syntax(
+        command: Union[app_commands.Command, app_commands.Group],
+        qualified: bool = True,
+    ) -> str:
+        name = command.qualified_name if qualified else command.name
+        parameters = []
+        if isinstance(command, app_commands.Command):
+            for parameter in command.parameters:
+                if parameter.required:
+                    parameters.append(f"<{parameter.name}>")
+                elif parameter.default is not None:
+                    parameters.append(f"[{parameter.name}={parameter.default}]")
+                else:
+                    parameters.append(f"[{parameter.name}]")
+        return " ".join((name, *parameters))
 
     def _create_command_help_embed(
         self,
@@ -167,7 +199,7 @@ class HelpSlashCommand:
         description = command.description or ""
         title, _, details = description.partition("\n\n")
         embed = discord.Embed(
-            description=f"```properties\nSyntax: /{command.qualified_name}\n```",
+            description=f"```properties\nSyntax: /{self._format_command_syntax(command)}\n```",
             colour=interaction.client.colour,
         )
 
@@ -246,17 +278,20 @@ class HelpSlashCommand:
     async def send_bot_help(self, interaction: KeplerInteraction) -> None:
         embeds = [self._create_help_embed(interaction)]
         bot_name = interaction.client.user.name
-        cogs = sorted(
-            interaction.client.cogs.values(), key=lambda cog: cog.qualified_name
-        )
+        cogs = [
+            (cog, self._get_cog_app_commands(cog))
+            for cog in sorted(
+                interaction.client.cogs.values(), key=lambda cog: cog.qualified_name
+            )
+        ]
         cog_command_names = {
-            command.name for cog in cogs for command in cog.get_app_commands()
+            command.name for _, commands in cogs for command in commands
         }
 
-        for cog in cogs:
+        for cog, commands in cogs:
             if cmds := await self.filter_commands(
                 interaction,
-                cog.get_app_commands(),
+                commands,
                 sort=True,
             ):
                 command_text = "\n".join(
@@ -292,6 +327,11 @@ class HelpSlashCommand:
     async def send_cog_help(
         self, interaction: KeplerInteraction, cog: commands.Cog
     ) -> None:
+        if isinstance(cog, commands.GroupCog):
+            group = cog.__cog_app_commands_group__
+            if group is not None:
+                return await self.send_group_help(interaction, group)
+
         real_filtered = await self.filter_commands(
             interaction, cog.get_app_commands(), sort=True
         )
@@ -355,6 +395,7 @@ class HelpSlashCommand:
                 command,
                 interaction.client.user.name,
                 qualified=False,
+                include_parameters=True,
             )
             for command in commands
         ]
