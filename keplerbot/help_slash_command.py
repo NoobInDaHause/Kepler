@@ -134,12 +134,12 @@ class HelpSlashCommand:
                     if getattr(check, "__kepler_is_cooldown_check__", False):
                         continue
                     try:
-                        can_run = await discord.utils.maybe_coroutine(
+                        check_result = await discord.utils.maybe_coroutine(
                             check, interaction
                         )
                     except app_commands.CommandOnCooldown:
                         continue
-                    if not can_run:
+                    if not check_result:
                         return False
                 return True
             except app_commands.CheckFailure:
