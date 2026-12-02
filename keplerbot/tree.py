@@ -128,3 +128,24 @@ class KeplerTree(app_commands.CommandTree):
             exc_info=(type(error), error, error.__traceback__),
         )
         await interaction.response_or_followup(content=error_msg, ephemeral=True)
+
+    async def sync(
+        self, guild: discord.Object | None = None
+    ) -> list[app_commands.AppCommand]:
+        """Syncs the command tree with Discord.
+
+        Parameters
+        ----------
+        guild : Optional[discord.Object]
+            The guild to sync commands to. If None, syncs globally.
+
+        Returns
+        -------
+        list[app_commands.AppCommand]
+            The list of synced commands.
+        """
+        self.log.info("Syncing commands...")
+
+        synced_commands = await super().sync(guild=guild)
+        self.log.info("Successfully synced %s command(s).", len(synced_commands))
+        return synced_commands

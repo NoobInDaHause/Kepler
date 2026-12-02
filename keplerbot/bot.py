@@ -223,11 +223,7 @@ class Kepler(commands.AutoShardedBot):
 
         await self.setup_load_cogs()
 
-        self.log.info("Syncing commands...")
         await self.tree.sync()
-        self.log.info(
-            "Successfully synced %s command(s).", len(self.tree.get_commands())
-        )
 
         self.log.info("Logged in as %s (ID: %s).", self.user, self.user.id)
         self.log.info("--------------------------------------------------")
