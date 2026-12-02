@@ -197,9 +197,7 @@ class HelpSlashCommand:
         return embed
 
     @staticmethod
-    def _set_help_author(
-        interaction: KeplerInteraction, embed: discord.Embed
-    ) -> None:
+    def _set_help_author(interaction: KeplerInteraction, embed: discord.Embed) -> None:
         embed.set_author(
             name=f"{interaction.client.user.name} Help Menu",
             icon_url=interaction.client.user.display_avatar.url,
@@ -252,9 +250,7 @@ class HelpSlashCommand:
             interaction.client.cogs.values(), key=lambda cog: cog.qualified_name
         )
         cog_command_names = {
-            command.name
-            for cog in cogs
-            for command in cog.get_app_commands()
+            command.name for cog in cogs for command in cog.get_app_commands()
         }
 
         for cog in cogs:
@@ -366,9 +362,7 @@ class HelpSlashCommand:
 
         if lines:
             pages = pagify("\n".join(lines), page_length=1024)
-            embeds[0].add_field(
-                name="__Subcommand(s):__", value=pages[0], inline=False
-            )
+            embeds[0].add_field(name="__Subcommand(s):__", value=pages[0], inline=False)
             embeds.extend(
                 discord.Embed(
                     title="__Subcommand(s) (continued):__",
