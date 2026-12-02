@@ -192,7 +192,9 @@ class HelpSlashCommand:
         embeds = [self._create_help_embed(interaction)]
         bot_name = interaction.client.user.name
 
-        for cog in sorted(interaction.client.cogs.values(), key=lambda c: c.qualified_name):
+        for cog in sorted(
+            interaction.client.cogs.values(), key=lambda c: c.qualified_name
+        ):
             if cmds := await self.filter_commands(
                 interaction,
                 cog.get_app_commands(),
