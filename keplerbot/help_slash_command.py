@@ -46,7 +46,8 @@ class HelpSlashCommand:
         if command := interaction.client.tree.get_command(command_or_cog):
             if isinstance(command, app_commands.Group):
                 return await self.send_group_help(interaction, command)
-            return await self.send_command_help(interaction, command)
+            if isinstance(command, app_commands.Command):
+                return await self.send_command_help(interaction, command)
 
         await interaction.response_or_followup(
             f'Command or cog "{command_or_cog}" not found.'
