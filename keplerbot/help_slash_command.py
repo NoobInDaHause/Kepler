@@ -7,6 +7,7 @@ import discord
 from discord import app_commands
 from discord.ext import commands
 
+from utilities.checks import cooldown
 from utilities.formatting import format_time, pagify
 from utilities.views import PaginatorView
 
@@ -32,6 +33,7 @@ class HelpSlashCommand:
         self.invis_character = "‎"
 
     @app_commands.describe(command_or_cog="The slash command or cog to get help from.")
+    @cooldown(1, 3.0, key=lambda i: (i.guild.id, i.user.id))
     async def callback(
         self,
         interaction: KeplerInteraction,
@@ -150,7 +152,12 @@ class HelpSlashCommand:
     def get_bot_permissions(
         self, command: Union[app_commands.Command, app_commands.Group]
     ) -> Optional[str]:
-        permissions = self.get_decorator_permissions(command, "bot_has_permissions")
+        permissions = [
+            f"**{permission}**"
+            for permission in self.get_decorator_permissions(
+                command, "bot_has_permissions"
+            )
+        ]
         return (
             discord.utils._human_join(sorted(permissions), final="and")
             if permissions
