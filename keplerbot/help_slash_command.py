@@ -31,7 +31,7 @@ class HelpSlashCommand:
         )
         self.invis_character = "‎"
 
-    @app_commands.describe(command="The slash command or cog to get help from.")
+    @app_commands.describe(command_or_cog="The slash command or cog to get help from.")
     async def callback(
         self,
         interaction: KeplerInteraction,
