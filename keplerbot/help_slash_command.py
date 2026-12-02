@@ -193,19 +193,16 @@ class HelpSlashCommand:
         bot_name = interaction.client.user.name
 
         for cog in interaction.client.cogs.values():
-            commands = await self.filter_commands(
+            if cmds := await self.filter_commands(
                 interaction,
                 cog.get_app_commands(),
                 sort=True,
-            )
-            if not commands:
-                continue
-
-            command_text = "\n".join(
-                self._format_help_command(command, bot_name) for command in commands
-            )
-            pages = pagify(command_text, page_length=1024)
-            self._add_cog_help_fields(interaction, embeds, cog.qualified_name, pages)
+            ):
+                command_text = "\n".join(
+                    self._format_help_command(command, bot_name) for command in cmds
+                )
+                pages = pagify(command_text, page_length=1024)
+                self._add_cog_help_fields(interaction, embeds, cog.qualified_name, pages)
 
         self._finalize_help_embeds(interaction, embeds)
         await PaginatorView(interaction, embeds, timeout=60.0).start()
