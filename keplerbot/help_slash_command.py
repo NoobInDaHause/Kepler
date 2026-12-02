@@ -43,7 +43,21 @@ class HelpSlashCommand:
         if cog := interaction.client.get_cog(command_or_cog):
             return await self.send_cog_help(interaction, cog)
 
-        if command := interaction.client.tree.get_command(command_or_cog):
+        commands = [
+            command
+            for command in interaction.client.tree.get_commands()
+            if isinstance(command, (app_commands.Command, app_commands.Group))
+        ]
+        matches = self._find_app_commands(commands, command_or_cog)
+        if len(matches) > 1:
+            await interaction.response_or_followup(
+                f'Multiple commands named "{command_or_cog}" found. '
+                "Use the group and subcommand path."
+            )
+            return
+
+        if matches:
+            command = matches[0]
             if isinstance(command, app_commands.Group):
                 return await self.send_group_help(interaction, command)
             if isinstance(command, app_commands.Command):
@@ -52,6 +66,32 @@ class HelpSlashCommand:
         await interaction.response_or_followup(
             f'Command or cog "{command_or_cog}" not found.'
         )
+
+    @staticmethod
+    def _find_app_commands(
+        commands: List[Union[app_commands.Command, app_commands.Group]],
+        query: str,
+    ) -> List[Union[app_commands.Command, app_commands.Group]]:
+        query = " ".join(query.strip().lstrip("/").split()).casefold()
+        all_commands: List[Union[app_commands.Command, app_commands.Group]] = []
+
+        def collect(
+            commands: List[Union[app_commands.Command, app_commands.Group]],
+        ) -> None:
+            for command in commands:
+                all_commands.append(command)
+                if isinstance(command, app_commands.Group):
+                    collect(command.commands)
+
+        collect(commands)
+        qualified_matches = [
+            command
+            for command in all_commands
+            if command.qualified_name.casefold() == query
+        ]
+        if qualified_matches:
+            return qualified_matches
+        return [command for command in all_commands if command.name.casefold() == query]
 
     async def filter_commands(
         self,
@@ -155,22 +195,16 @@ class HelpSlashCommand:
             colour=interaction.client.colour,
         )
 
+    @staticmethod
     def _format_help_command(
-        self,
         command: Union[app_commands.Command, app_commands.Group],
         bot_name: str,
         qualified: bool = True,
-        include_parameters: bool = False,
     ) -> str:
         description = command.description or ""
         summary = description.split("\n\n")[0].replace("[botname]", bot_name)
-        if include_parameters:
-            name = self._format_command_syntax(command, qualified)
-        else:
-            name = command.qualified_name if qualified else command.name
+        name = command.qualified_name if qualified else command.name
         text = f"`{name:<15}:` {summary}"
-        if include_parameters:
-            return text
         return f"{text[:66]}..." if len(text) > 69 else text
 
     @staticmethod
@@ -395,7 +429,6 @@ class HelpSlashCommand:
                 command,
                 interaction.client.user.name,
                 qualified=False,
-                include_parameters=True,
             )
             for command in commands
         ]
