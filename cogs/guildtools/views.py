@@ -125,9 +125,7 @@ class VerificationView(discord.ui.View):
             await msg.edit(content="You took too long to respond.")
             await msg.delete(delay=5.0)
         except BadArgument:
-            await msg.edit(
-                content="That does not seem to be a valid text channel."
-            )
+            await msg.edit(content="That does not seem to be a valid text channel.")
             await msg.delete(delay=5.0)
             await chan.delete()
 

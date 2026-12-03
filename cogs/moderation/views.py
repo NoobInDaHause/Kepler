@@ -5,7 +5,6 @@ import contextlib
 from typing import TYPE_CHECKING, List, Union
 
 import discord
-from discord.ext import commands
 
 from keplerbot import KeplerInteraction
 from utilities.exceptions import BadArgument
