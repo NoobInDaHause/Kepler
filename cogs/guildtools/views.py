@@ -29,7 +29,7 @@ class VerificationView(discord.ui.View):
         )
 
         if vc := verification_settings.get("verification_channel"):
-            if c:= self.interaction.guild.get_channel(vc):
+            if c := self.interaction.guild.get_channel(vc):
                 vchan = c.mention
             else:
                 vchan = f"Unknown Channel (ID: {vc})"
