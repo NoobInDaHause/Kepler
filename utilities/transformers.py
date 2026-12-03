@@ -66,7 +66,7 @@ class ChannelTransformer(app_commands.Transformer):
     async def transform(self, interaction: KeplerInteraction, value: str):
         try:
             return await commands.TextChannelConverter().convert(
-                await commands.Context.from_interaction(interaction), value
+                await interaction.client.get_context(interaction.message), value
             )
         except commands.BadArgument as e:
             raise BadArgument(str(e)) from e
@@ -76,7 +76,7 @@ class RoleTransformer(app_commands.Transformer):
     async def transform(self, interaction: KeplerInteraction, value: str):
         try:
             return await commands.RoleConverter().convert(
-                await commands.Context.from_interaction(interaction), value
+                await interaction.client.get_context(interaction.message), value
             )
         except commands.BadArgument as e:
             raise BadArgument(str(e)) from e
