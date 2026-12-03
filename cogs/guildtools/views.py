@@ -29,14 +29,18 @@ class VerificationView(discord.ui.View):
         )
 
         if vc := verification_settings.get("verification_channel"):
-            vchan = (
-                self.interaction.guild.get_channel(vc) or f"Unknown Channel (ID: {vc})"
-            )
+            if c:= self.interaction.guild.get_channel(vc):
+                vchan = c.mention
+            else:
+                vchan = f"Unknown Channel (ID: {vc})"
         else:
             vchan = "Not set."
 
         if vr := verification_settings.get("verification_role"):
-            vrole = self.interaction.guild.get_role(vr) or f"Unknown Role (ID: {vr})"
+            if r := self.interaction.guild.get_role(vr):
+                vrole = r.mention
+            else:
+                vrole = f"Unknown Role (ID: {vr})"
         else:
             vrole = "Not set."
 
@@ -119,6 +123,7 @@ class VerificationView(discord.ui.View):
                     (channel.guild.id, channel.id),
                 )
 
+            await msg.delete()
             await chan.delete()
             await interaction.message.edit(embed=await self.get_embed(), view=self)
         except asyncio.TimeoutError:
@@ -173,6 +178,7 @@ class VerificationView(discord.ui.View):
                     (role.guild.id, role.id),
                 )
 
+            await msg.delete()
             await rol.delete()
             await interaction.message.edit(embed=await self.get_embed(), view=self)
         except asyncio.TimeoutError:
