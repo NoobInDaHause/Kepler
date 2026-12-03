@@ -4,10 +4,10 @@ from discord import app_commands
 from discord.ext import commands
 
 from keplerbot import Kepler, KeplerInteraction
-from utilities.checks import has_permissions
+from utilities.checks import bot_has_permissions, has_permissions
 
 from .guildtools_data_manager import GuildToolsDB
-from .views import VerificationView
+from .views import VerificationMessageView, VerificationView
 
 
 class GuildTools(commands.GroupCog):
@@ -20,11 +20,14 @@ class GuildTools(commands.GroupCog):
         self.bot = bot
         self.db = GuildToolsDB(self.__class__.__name__)
         self.log = logging.getLogger(f"Kepler.{self.__class__.__name__}")
+        bot.add_view(VerificationMessageView(self))
 
     async def cog_load(self) -> None:
         await self.db.initialize()
 
     @app_commands.command(name="verification", description="Verification for guild.")
+    @app_commands.guild_only()
+    @bot_has_permissions(embed_links=True, manage_roles=True)
     @has_permissions(manage_guild=True)
     async def guildtools_verification(self, interaction: KeplerInteraction) -> None:
-        await VerificationView(interaction).start()
+        await VerificationView(self, interaction).start()

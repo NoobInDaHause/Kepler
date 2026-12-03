@@ -145,7 +145,11 @@ class HelpSlashCommand:
             except app_commands.CheckFailure:
                 return False
 
-        filtered = [command for command in cmds if await can_run(command)]
+        filtered = [
+            command
+            for command in cmds
+            if await can_run(command) and command.qualified_name != "help"
+        ]
 
         if sort:
             filtered.sort(key=lambda command: command.name)

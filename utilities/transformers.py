@@ -62,6 +62,26 @@ class UserTransformer(app_commands.Transformer):
             raise BadArgument(str(e)) from e
 
 
+class ChannelTransformer(app_commands.Transformer):
+    async def transform(self, interaction: KeplerInteraction, value: str):
+        try:
+            return await commands.TextChannelConverter().convert(
+                await commands.Context.from_interaction(interaction), value
+            )
+        except commands.BadArgument as e:
+            raise BadArgument(str(e)) from e
+
+
+class RoleTransformer(app_commands.Transformer):
+    async def transform(self, interaction: KeplerInteraction, value: str):
+        try:
+            return await commands.RoleConverter().convert(
+                await commands.Context.from_interaction(interaction), value
+            )
+        except commands.BadArgument as e:
+            raise BadArgument(str(e)) from e
+
+
 class _TimeDeltaTransformer(app_commands.Transformer):
     async def transform(self, interaction: KeplerInteraction, value: str) -> timedelta:
         value = value.strip()

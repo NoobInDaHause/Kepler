@@ -8,6 +8,8 @@ import discord
 from discord.ext import commands
 
 from keplerbot import KeplerInteraction
+from utilities.exceptions import BadArgument
+from utilities.transformers import ChannelTransformer
 
 if TYPE_CHECKING:
     from .moderation import Moderation
@@ -128,7 +130,8 @@ class HoneyPotSettingsView(discord.ui.View):
         try:
             ans = await interaction.client.wait_for(
                 "message",
-                check=lambda x: x.author.id == interaction.user.id,
+                check=lambda x: x.author.id == interaction.user.id
+                and x.channel.id == interaction.channel.id,
                 timeout=30.0,
             )
         except asyncio.TimeoutError:
@@ -161,10 +164,8 @@ class HoneyPotSettingsView(discord.ui.View):
         valid_chans: List[discord.TextChannel] = []
 
         for chan in splitted:
-            with contextlib.suppress(commands.BadArgument):
-                ch = await commands.TextChannelConverter().convert(
-                    await interaction.client.get_context(self.interaction), chan
-                )
+            with contextlib.suppress(BadArgument):
+                ch = await ChannelTransformer().transform(interaction, chan)
                 if (
                     not ch.permissions_for(interaction.guild.me).send_messages
                     or not ch.permissions_for(interaction.guild.me).view_channel
@@ -236,7 +237,8 @@ class HoneyPotSettingsView(discord.ui.View):
         try:
             ans = await interaction.client.wait_for(
                 "message",
-                check=lambda x: x.author.id == interaction.user.id,
+                check=lambda x: x.author.id == interaction.user.id
+                and x.channel.id == interaction.channel.id,
                 timeout=30.0,
             )
         except asyncio.TimeoutError:
@@ -268,10 +270,8 @@ class HoneyPotSettingsView(discord.ui.View):
             return
 
         try:
-            channel = await commands.TextChannelConverter().convert(
-                await interaction.client.get_context(self.interaction), ans.content
-            )
-        except commands.BadArgument:
+            channel = await ChannelTransformer().transform(interaction, ans.content)
+        except BadArgument:
             await init_msg.edit(
                 content="That does not seem to be a valid text channel."
             )

@@ -145,7 +145,6 @@ class KeplerTree(app_commands.CommandTree):
             The list of synced commands.
         """
         self.log.info("Syncing commands...")
-
         synced_commands = await super().sync(guild=guild)
         self.log.info("Successfully synced %s command(s).", len(synced_commands))
         return synced_commands
