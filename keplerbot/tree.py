@@ -68,11 +68,11 @@ class KeplerTree(app_commands.CommandTree):
                 command.qualified_name,
                 exc_info=(type(error), error, error.__traceback__),
             )
-            await interaction.response_or_followup(content=error_msg, ephemeral=True)
+            await interaction.response_or_followup(content=error_msg)
             return
 
         if isinstance(error, (UserIsNotOwner, UserIsBlacklisted)):
-            await interaction.response_or_followup(content=str(error), ephemeral=True)
+            await interaction.response_or_followup(content=str(error))
             self.log.info(
                 "User %s (%s) %s command in channel #%s (%s). Command: '/%s'",
                 interaction.user,
@@ -112,7 +112,6 @@ class KeplerTree(app_commands.CommandTree):
             )
             await interaction.response_or_followup(
                 content=f"This command is on cooldown. Try again in <t:{int(time_left.timestamp())}:R>.",
-                ephemeral=True,
             )
             return
 
@@ -127,7 +126,7 @@ class KeplerTree(app_commands.CommandTree):
             command.qualified_name,
             exc_info=(type(error), error, error.__traceback__),
         )
-        await interaction.response_or_followup(content=error_msg, ephemeral=True)
+        await interaction.response_or_followup(content=error_msg)
 
     async def sync(
         self, guild: Optional[discord.Object] = None
