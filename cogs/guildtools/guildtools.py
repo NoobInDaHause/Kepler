@@ -20,15 +20,14 @@ class GuildTools(commands.GroupCog):
         self.bot = bot
         self.db = GuildToolsDB(self.__class__.__name__)
         self.log = logging.getLogger(f"Kepler.{self.__class__.__name__}")
-        bot.add_view(VerificationMessageView(self))
+        self.view = VerificationMessageView(self)
+        bot.add_view(self.view)
 
     async def cog_load(self) -> None:
         await self.db.initialize()
 
     async def cog_unload(self) -> None:
-        for view in self.bot.persistent_views:
-            if isinstance(view, VerificationMessageView):
-                view.stop()
+        self.view.stop()
 
     @app_commands.command(name="verification", description="Verification for guild.")
     @app_commands.guild_only()

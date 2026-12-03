@@ -235,9 +235,8 @@ class VerificationView(discord.ui.View):
             ),
             colour=interaction.client.colour,
         )
-        message_view = VerificationMessageView(self.cog)
         try:
-            await channel.send(embed=embed, view=message_view)
+            await channel.send(embed=embed, view=self.cog.view)
         except discord.errors.Forbidden:
             return await interaction.response_or_followup(
                 content="I don't have permission to send messages in the verification channel.",
@@ -249,7 +248,6 @@ class VerificationView(discord.ui.View):
                 ephemeral=True,
             )
 
-        message_view.stop()
         await interaction.response_or_followup(
             content=f"Verification message sent to {channel.mention}.",
             ephemeral=True,
