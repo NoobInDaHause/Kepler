@@ -119,6 +119,8 @@ class General(commands.Cog):
         embed.add_field(name="Discord.py Version:", value=discord.__version__)
         embed.add_field(name="Python Version:", value=platform.python_version())
         ver = self.bot.__version__.removeprefix("v")
+        if IS_DEV:
+            ver += ".dev"
         update = await self.bot.get_updates()
         if update["status"] == "update_available":
             ver += f"\n[New version available: {update['latest_version'].removeprefix('v')}]({update['release_url']})"
@@ -127,13 +129,6 @@ class General(commands.Cog):
             name="Kepler Version:",
             value=ver,
         )
-
-        if IS_DEV:
-            embed.add_field(
-                name="Development Version:",
-                value="This instance uses the development version of Kepler, "
-                "some features may be unfinished and expect a ton of bugs.",
-            )
 
         embed.add_field(
             name="Uptime:",
