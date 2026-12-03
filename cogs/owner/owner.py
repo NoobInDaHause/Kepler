@@ -123,7 +123,7 @@ class Owner(commands.Cog):
             label = "cog" if len(successful) == 1 else "cogs"
             names = discord.utils._human_join(successful, final="and")
             messages.append(
-                f"{verb.capitalize()} {label} (don't forget to sync commands from the /owner command): {names}"
+                f"{verb.capitalize()} {label}: {names}\n-# don't forget to sync commands from the /owner command"
             )
 
         if failed:
