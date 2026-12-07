@@ -10,7 +10,8 @@ from .guildtools_data_manager import GuildToolsDB
 from .views import VerificationMessageView, VerificationView
 
 
-class GuildTools(commands.GroupCog):
+@app_commands.guild_only()
+class GuildTools(commands.GroupCog, group_name="guildtools"):
     """
     Various tools for guilds.
     """
