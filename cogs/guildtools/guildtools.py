@@ -31,7 +31,6 @@ class GuildTools(commands.GroupCog, group_name="guildtools"):
         self.view.stop()
 
     @app_commands.command(name="verification", description="Verification for guild.")
-    @app_commands.guild_only()
     @bot_has_permissions(embed_links=True, manage_roles=True)
     @has_permissions(manage_guild=True)
     async def guildtools_verification(self, interaction: KeplerInteraction) -> None:
