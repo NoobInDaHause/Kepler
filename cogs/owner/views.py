@@ -172,7 +172,7 @@ class OwnerView(discord.ui.View):
 
         return discord.Embed(
             title="Owner commands",
-            description=("-" * 25).join(lines),
+            description=(("-" * 50) + "\n").join(lines),
             colour=self.cog.bot.colour,
         ).set_footer(
             text=f"Page {self.current_page + 1}/{self.page_count} • Select a command below."
