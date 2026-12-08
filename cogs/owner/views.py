@@ -166,7 +166,7 @@ class OwnerView(discord.ui.View):
         start = self.current_page * self.commands_per_page
         commands = OWNER_COMMANDS[start : start + self.commands_per_page]
         lines = [
-            f"**{NUMBER_EMOJIS[number - 1]} `{command.name}`:** {command.description}"
+            f"**{NUMBER_EMOJIS[number - 1]}: `{command.name}`**\n- {command.description}"
             for number, command in enumerate(commands, start=1)
         ]
 
