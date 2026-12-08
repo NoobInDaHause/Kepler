@@ -166,13 +166,13 @@ class OwnerView(discord.ui.View):
         start = self.current_page * self.commands_per_page
         commands = OWNER_COMMANDS[start : start + self.commands_per_page]
         lines = [
-            f"**{NUMBER_EMOJIS[number - 1]}: `{command.name}`**\n- {command.description}"
+            f"**{NUMBER_EMOJIS[number - 1]}: `{command.name}`**\n- {command.description}\n"
             for number, command in enumerate(commands, start=1)
         ]
 
         return discord.Embed(
             title="Owner commands",
-            description="\n".join(lines),
+            description=("-" * 25).join(lines),
             colour=self.cog.bot.colour,
         ).set_footer(
             text=f"Page {self.current_page + 1}/{self.page_count} • Select a command below."
