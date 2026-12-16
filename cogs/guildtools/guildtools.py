@@ -34,6 +34,9 @@ class GuildTools(commands.GroupCog, group_name="guildtools"):
 
     @commands.Cog.listener("on_member_join")
     async def dm_on_join(self, member: discord.Member) -> None:
+        if member.bot or not member.guild:
+            return
+
         joindm_settings = await self.db.get_joindm_settings(member.guild.id)
 
         if not joindm_settings.get("joindm_enabled") or not joindm_settings.get(
