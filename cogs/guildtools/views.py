@@ -333,3 +333,112 @@ class VerificationMessageView(discord.ui.View):
             f"Welcome to {interaction.guild}!",
             ephemeral=True,
         )
+
+
+class JoinDMView(discord.ui.View):
+    children: List[Union[discord.ui.Button, discord.ui.Select]]
+
+    def __init__(self, cog: GuildTools, interaction: KeplerInteraction):
+        super().__init__(timeout=60.0)
+        self.cog = cog
+        self.interaction = interaction
+        self.message: discord.Message = None
+
+    async def get_embed(self) -> discord.Embed:
+        joindm_settings = await self.cog.db.get_joindm_settings(
+            self.interaction.guild.id
+        )
+
+        return discord.Embed(
+            title=f"Join DM settings for {self.interaction.guild}",
+            description=joindm_settings.get("joindm_message")
+            or "No join dm message set.",
+            colour=self.interaction.client.colour,
+        ).add_field(
+            name="Join DM enabled:",
+            value=joindm_settings.get("joindm_enabled"),
+        )
+
+    async def update_enable_button(self) -> None:
+        joindm_settings = await self.cog.db.get_joindm_settings(
+            self.interaction.guild.id
+        )
+        enabled = joindm_settings.get("joindm_enabled")
+
+        self.joindm_enable_button.label = "Disable" if enabled else "Enable"
+        self.joindm_enable_button.style = (
+            discord.ButtonStyle.danger if enabled else discord.ButtonStyle.success
+        )
+
+    async def start(self) -> None:
+        await self.update_enable_button()
+        self.message = await self.interaction.response_or_followup(
+            embed=await self.get_embed(), view=self
+        )
+
+    @discord.ui.button(emoji="✖", style=discord.ButtonStyle.danger)
+    async def close_button(
+        self, interaction: KeplerInteraction, _button: discord.ui.Button[Self]
+    ) -> None:
+        await interaction.response.defer()
+        self.stop()
+        await self.on_timeout()
+
+    @discord.ui.button(label="Join DM Message", style=discord.ButtonStyle.primary)
+    async def joindm_message_button(
+        self, interaction: KeplerInteraction, _button: discord.ui.Button[Self]
+    ) -> None:
+        await interaction.response.defer()
+        # Handle the button press event for the Join DM Message button
+
+    @discord.ui.button(label="dummy")
+    async def joindm_enable_button(
+        self, interaction: KeplerInteraction, button: discord.ui.Button[Self]
+    ) -> None:
+        joindm_settings = await self.cog.db.get_joindm_settings(interaction.guild.id)
+        enabled = joindm_settings.get("joindm_enabled")
+
+        to_set = int(not enabled)
+
+        await self.cog.db.execute(
+            """
+            INSERT INTO guilds (guild_id, joindm_enabled)
+            VALUES (?, ?)
+            ON CONFLICT(guild_id) DO UPDATE SET joindm_enabled = excluded.joindm_enabled
+            """,
+            (interaction.guild.id, to_set),
+        )
+
+        button.label = "Disable" if to_set else "Enable"
+        button.style = (
+            discord.ButtonStyle.danger if to_set else discord.ButtonStyle.success
+        )
+        await interaction.response.edit_message(embed=await self.get_embed(), view=self)
+
+    async def interaction_check(self, interaction: KeplerInteraction) -> bool:
+        if not self.interaction.user or not interaction.user:
+            await interaction.response_or_followup(
+                content="Hmmm no interaction user found... This interaction is now timed out.",
+                ephemeral=True,
+            )
+            self.stop()
+            await self.on_timeout()
+            return False
+
+        if await interaction.client.is_owner(interaction.user):
+            return True
+
+        if interaction.user.id != self.interaction.user.id:
+            await interaction.response_or_followup(
+                content="Access denied.", ephemeral=True
+            )
+            return False
+
+        return True
+
+    async def on_timeout(self) -> None:
+        for button in self.children:
+            button.disabled = True
+        if self.message:
+            with contextlib.suppress(discord.errors.NotFound):
+                await self.message.edit(view=self)

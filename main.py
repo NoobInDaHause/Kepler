@@ -26,11 +26,6 @@ def setup_lopgging():
 async def run_bot() -> int:
     setup_lopgging()
     load_dotenv(find_dotenv(raise_error_if_not_found=True))
-    setattr(
-        discord.Interaction,
-        "response_or_followup",
-        KeplerInteraction.response_or_followup,
-    )
 
     settings = await Settings.initialize()
     async with Kepler(settings) as bot:
@@ -64,6 +59,12 @@ async def run_bot() -> int:
 
 
 if __name__ == "__main__":
+    setattr(
+        discord.Interaction,
+        "response_or_followup",
+        KeplerInteraction.response_or_followup,
+    )
+
     try:
         exit_code = asyncio.run(run_bot())
     except KeyboardInterrupt:

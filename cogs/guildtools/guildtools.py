@@ -7,7 +7,7 @@ from keplerbot import Kepler, KeplerInteraction
 from utilities.checks import bot_has_permissions, has_permissions
 
 from .guildtools_data_manager import GuildToolsDB
-from .views import VerificationMessageView, VerificationView
+from .views import JoinDMView, VerificationMessageView, VerificationView
 
 
 @app_commands.guild_only()
@@ -22,10 +22,10 @@ class GuildTools(commands.GroupCog, group_name="guildtools"):
         self.db = GuildToolsDB(self.__class__.__name__)
         self.log = logging.getLogger(f"Kepler.{self.__class__.__name__}")
         self.view = VerificationMessageView(self)
-        bot.add_view(self.view)
 
     async def cog_load(self) -> None:
         await self.db.initialize()
+        self.bot.add_view(self.view)
 
     async def cog_unload(self) -> None:
         self.view.stop()
@@ -35,3 +35,12 @@ class GuildTools(commands.GroupCog, group_name="guildtools"):
     @has_permissions(manage_guild=True)
     async def guildtools_verification(self, interaction: KeplerInteraction) -> None:
         await VerificationView(self, interaction).start()
+
+    @app_commands.command(
+        name="joindm",
+        description="Settings for DM upon member joining the guild.",
+    )
+    @bot_has_permissions(embed_links=True)
+    @has_permissions(manage_guild=True)
+    async def guildtools_joindm(self, interaction: KeplerInteraction) -> None:
+        await JoinDMView(self, interaction).start()
