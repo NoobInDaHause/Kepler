@@ -339,7 +339,7 @@ class JoinDMView(discord.ui.View):
     children: List[Union[discord.ui.Button, discord.ui.Select]]
 
     def __init__(self, cog: GuildTools, interaction: KeplerInteraction):
-        super().__init__(timeout=60.0)
+        super().__init__(timeout=200.0)
         self.cog = cog
         self.interaction = interaction
         self.message: discord.Message = None
@@ -388,8 +388,35 @@ class JoinDMView(discord.ui.View):
     async def joindm_message_button(
         self, interaction: KeplerInteraction, _button: discord.ui.Button[Self]
     ) -> None:
-        await interaction.response.defer()
-        # Handle the button press event for the Join DM Message button
+        msg = await interaction.response_or_followup(
+            content="Input the message that you want to set as the join dm message. (pass `none` to remove it)",
+        )
+
+        try:
+            ans = await interaction.client.wait_for(
+                "message",
+                check=lambda m: m.author.id == interaction.user.id
+                and m.channel.id == interaction.channel.id,
+                timeout=180.0,
+            )
+
+            await self.cog.db.execute(
+                """
+                INSERT INTO guilds (guild_id, joindm_message)
+                VALUES (?, ?)
+                ON CONFLICT(guild_id) DO UPDATE SET joindm_message = excluded.joindm_message
+                """,
+                (
+                    interaction.guild.id,
+                    None if ans.content.lower() == "none" else ans.content,
+                ),
+            )
+            await msg.delete()
+            await ans.delete()
+            await self.message.edit(embed=await self.get_embed(), view=self)
+        except asyncio.TimeoutError:
+            await msg.edit(content="You took too long to respond.")
+            await msg.delete(delay=5.0)
 
     @discord.ui.button(label="dummy")
     async def joindm_enable_button(
