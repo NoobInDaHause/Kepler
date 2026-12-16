@@ -1,5 +1,7 @@
+import contextlib
 import logging
 
+import discord
 from discord import app_commands
 from discord.ext import commands
 
@@ -29,6 +31,26 @@ class GuildTools(commands.GroupCog, group_name="guildtools"):
 
     async def cog_unload(self) -> None:
         self.view.stop()
+
+    @commands.Cog.listener("on_member_join")
+    async def dm_on_join(self, member: discord.Member) -> None:
+        joindm_settings = await self.db.get_joindm_settings(member.guild.id)
+
+        if not joindm_settings.get("joindm_enabled") or not joindm_settings.get(
+            "joindm_message"
+        ):
+            return
+
+        view = discord.ui.View().add_item(
+            discord.ui.Button(
+                label=f"Sent from: {member.guild} ({member.guild.id})", disabled=True
+            )
+        )
+
+        with contextlib.suppress(discord.errors.Forbidden):
+            await member.send(content=joindm_settings.get("joindm_message"), view=view)
+
+        view.stop()
 
     @app_commands.command(name="verification", description="Verification for guild.")
     @bot_has_permissions(embed_links=True, manage_roles=True)
