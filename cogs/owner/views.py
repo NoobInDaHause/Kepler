@@ -99,6 +99,26 @@ OWNER_COMMANDS = (
         "synccommands",
         "Syncs the bot's slash commands with Discord.",
     ),
+    OwnerCommand(
+        "addapi",
+        "Add an api.",
+        (
+            CommandArgument(
+                "API name.", "e.g. AMARI (must be all caps for the name)", True
+            ),
+            CommandArgument("Value.", "The api key goes here.", True),
+        ),
+    ),
+    OwnerCommand(
+        "removeapi",
+        "Remove an api.",
+        (
+            CommandArgument(
+                "API name.", "e.g. AMARI (must be all caps for the name)", True
+            ),
+        ),
+    ),
+    OwnerCommand("listapi", "Check the list of apis."),
 )
 
 NUMBER_EMOJIS = (
@@ -137,7 +157,7 @@ class CommandModal(discord.ui.Modal):
         await self.owner_view.execute_command(
             interaction,
             self.command,
-            ",".join(text_input.value for text_input in self.argument_inputs),
+            tuple(text_input.value for text_input in self.argument_inputs),
         )
 
 
@@ -249,7 +269,7 @@ class OwnerView(discord.ui.View):
         if command.arguments:
             await interaction.response.send_modal(CommandModal(self, command))
             return
-        await self.execute_command(interaction, command, "")
+        await self.execute_command(interaction, command, ())
 
     async def previous_page(self, interaction: KeplerInteraction) -> None:
         await self.update_page(interaction, self.current_page - 1)
@@ -277,7 +297,7 @@ class OwnerView(discord.ui.View):
         self,
         interaction: KeplerInteraction,
         command: OwnerCommand,
-        argument: str,
+        arguments: Tuple[str, ...],
     ) -> None:
         name = command.name
         try:
@@ -295,7 +315,9 @@ class OwnerView(discord.ui.View):
 
             if name in {"loadcog", "unloadcog", "reloadcog"}:
                 await self.cog.manage_cogs(
-                    interaction, name.removesuffix("cog"), argument.split()
+                    interaction,
+                    name.removesuffix("cog"),
+                    arguments[0].split() if arguments else [],
                 )
                 return
 
@@ -308,10 +330,14 @@ class OwnerView(discord.ui.View):
                 return
 
             if name == "botcolour":
-                await self.cog._colour(interaction, argument or "#276a8a")
+                await self.cog._colour(
+                    interaction,
+                    arguments[0] if arguments and arguments[0] else "#276a8a",
+                )
                 return
 
             if name in {"blacklist", "unblacklist"}:
+                argument = arguments[0] if arguments else ""
                 if not argument:
                     await self.cog.naughty_list(interaction)
                     return
@@ -321,13 +347,13 @@ class OwnerView(discord.ui.View):
                 return
 
             if name == "custominfo":
-                interaction.client.custom_info = argument or None
+                interaction.client.custom_info = arguments[0] or None
                 interaction.client.save_settings()
                 await interaction.response_or_followup(content="Done.")
                 return
 
             if name == "botstatus":
-                await self.cog.update_bot_status(interaction, argument)
+                await self.cog.update_bot_status(interaction, arguments)
                 interaction.client.save_settings()
                 return
 
@@ -336,6 +362,10 @@ class OwnerView(discord.ui.View):
                 await interaction.response_or_followup(
                     content="Commands synced with Discord."
                 )
+                return
+
+            if name in {"addapi", "removeapi", "listapi"}:
+                await self.cog.handle_apis(interaction, "addapi", arguments)
                 return
 
         except ValueError as error:

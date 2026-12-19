@@ -2,7 +2,7 @@ import logging
 from datetime import datetime, timezone
 from io import BytesIO
 from pathlib import Path
-from typing import List, Tuple
+from typing import List, Literal, Tuple
 
 import discord
 from discord import app_commands
@@ -326,22 +326,22 @@ class Owner(commands.Cog):
         )
         await interaction.response_or_followup(embed=embed)
 
-    async def update_bot_status(self, interaction: KeplerInteraction, argument: str):
-        splitted = argument.split(",", 2)
-
-        if len(splitted) < 3:
+    async def update_bot_status(
+        self, interaction: KeplerInteraction, arguments: Tuple[str, ...]
+    ) -> None:
+        if len(arguments) != 3:
             return await interaction.response_or_followup(
                 content=(
-                    "Invalid argument. Use botstatus <status>[,<activity_type>,"
-                    "<status_name>]; leave both activity fields blank to keep the "
-                    "current activity, or enter none to clear it."
+                    "Invalid arguments. Provide a status, activity type, and status "
+                    "name; leave both activity fields blank to keep the current "
+                    "activity, or enter none to clear it."
                 )
             )
 
         status = ["online", "idle", "dnd", "offline"]
         activity = ["playing", "listening", "watching", "competing"]
         bot_status_value, activity_value, description = (
-            value.strip() for value in splitted
+            value.strip() for value in arguments
         )
 
         if bot_status_value not in status:
@@ -384,6 +384,50 @@ class Owner(commands.Cog):
         self.bot.bot_status = bot_status
         await self.bot.setup_status()
         await interaction.response_or_followup(content="Done.")
+
+    async def handle_apis(
+        self,
+        interaction: KeplerInteraction,
+        action: Literal["addapi", "removeapi", "listapi"],
+        arguments: Tuple[str, ...],
+    ) -> None:
+        try:
+            if action == "addapi":
+                if len(arguments) != 2:
+                    raise ValueError("Provide an API name and API key.")
+                name, value = arguments
+                if not name or name != name.upper():
+                    raise ValueError("API names must be uppercase.")
+                if not value.strip():
+                    raise ValueError("API keys cannot be empty.")
+                interaction.client.api_manager.add_api(name, value)
+                response = f"Added API `{name}`."
+            elif action == "removeapi":
+                if len(arguments) != 1:
+                    raise ValueError("Provide an API name.")
+                name = arguments[0]
+                if not name or name != name.upper():
+                    raise ValueError("API names must be uppercase.")
+                interaction.client.api_manager.remove_api(name)
+                response = f"Removed API `{name}`."
+            else:
+                api_names = interaction.client.api_manager.get_all_apis().keys()
+                await interaction.response_or_followup(
+                    embed=discord.Embed(
+                        title="Configured APIs",
+                        description="\n".join(
+                            f"{v}. {k}" for k, v in enumerate(api_names, 1)
+                        )
+                        or "No APIs are configured.",
+                        colour=self.bot.colour,
+                    )
+                )
+                return
+        except KeyError as error:
+            await interaction.response_or_followup(content=str(error))
+            return
+
+        await interaction.response_or_followup(content=response)
 
     @app_commands.command(name="owner", description="Owner only commands.")
     @is_owner()
