@@ -4,7 +4,7 @@ import os
 from pathlib import Path
 
 import discord
-from dotenv import find_dotenv, load_dotenv
+from dotenv import load_dotenv
 
 from keplerbot import Kepler, Settings
 from keplerbot.interaction import KeplerInteraction
@@ -23,9 +23,20 @@ def setup_lopgging():
     )
 
 
+def init_dotenv() -> None:
+    env_path = Path(__file__).parent / ".env"
+
+    if not env_path.exists():
+        raise FileNotFoundError(
+            ".env file seems to not exist please make one. See the .env.example from the github."
+        )
+
+    load_dotenv(env_path)
+
+
 async def run_bot() -> int:
     setup_lopgging()
-    load_dotenv(find_dotenv(raise_error_if_not_found=True))
+    init_dotenv()
 
     settings = await Settings.initialize()
     async with Kepler(settings) as bot:
