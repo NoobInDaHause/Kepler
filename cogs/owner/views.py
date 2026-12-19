@@ -365,7 +365,7 @@ class OwnerView(discord.ui.View):
                 return
 
             if name in {"addapi", "removeapi", "listapi"}:
-                await self.cog.handle_apis(interaction, "addapi", arguments)
+                await self.cog.handle_apis(interaction, name, arguments)
                 return
 
         except ValueError as error:
