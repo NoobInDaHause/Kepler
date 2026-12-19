@@ -416,7 +416,7 @@ class Owner(commands.Cog):
                     embed=discord.Embed(
                         title="Configured APIs",
                         description="\n".join(
-                            f"{v}. {k}" for k, v in enumerate(api_names, 1)
+                            f"{index}. {v}" for index, v in enumerate(api_names, 1)
                         )
                         or "No APIs are configured.",
                         colour=self.bot.colour,
