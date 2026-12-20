@@ -10,7 +10,7 @@ import orjson
 from discord.ext import commands
 from packaging.version import Version
 
-from .api_manager import EnvApiManager
+from .api_manager import ApiManager
 from .help_slash_command import HelpSlashCommand
 from .settings import IS_DEV, PROJECT_ROOT, Settings
 from .tree import KeplerTree
@@ -46,7 +46,7 @@ class Kepler(commands.AutoShardedBot):
         self.log = logging.getLogger("Kepler")
         self.exit_code = 0
         self.help_slash_command = HelpSlashCommand(self)
-        self.api_manager = EnvApiManager()
+        self.api_manager = ApiManager()
 
     @property
     def colour(self) -> discord.Colour:
