@@ -119,6 +119,9 @@ OWNER_COMMANDS = (
         ),
     ),
     OwnerCommand("listapi", "Check the list of apis."),
+    OwnerCommand(
+        "randomcatimage", "Get a random cat image."
+    ),  # time to test api manager
 )
 
 NUMBER_EMOJIS = (
@@ -366,6 +369,10 @@ class OwnerView(discord.ui.View):
 
             if name in {"addapi", "removeapi", "listapi"}:
                 await self.cog.handle_apis(interaction, name, arguments)
+                return
+
+            if name == "randomcatimage":
+                await self.cog.randomcatimage(interaction)
                 return
 
         except ValueError as error:

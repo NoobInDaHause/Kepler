@@ -4,6 +4,7 @@ from io import BytesIO
 from pathlib import Path
 from typing import List, Literal, Tuple
 
+import aiohttp
 import discord
 from discord import app_commands
 from discord.ext import commands
@@ -428,6 +429,36 @@ class Owner(commands.Cog):
             return
 
         await interaction.response_or_followup(content=response)
+
+    async def randomcatimage(self, interaction: KeplerInteraction) -> None:
+        await interaction.response.defer(thinking=True)
+
+        try:
+            api_key = interaction.client.api_manager.get_api("CAT_API")
+        except KeyError:
+            return await interaction.response_or_followup(
+                content="The Cat API key hasn't been configured! Get an API here: "
+                "https://thecatapi.com/en and set the name for it as CAT_API in owner command."
+            )
+
+        url = "https://api.thecatapi.com/v1/images/search"
+
+        headers = {"x-api-key": api_key}
+
+        async with aiohttp.ClientSession() as session:
+            async with session.get(
+                url,
+                headers=headers,
+                params={"limit": 1},
+                timeout=aiohttp.ClientTimeout(total=10),
+            ) as response:
+                data = await response.json()
+
+                await interaction.response_or_followup(
+                    embed=discord.Embed(
+                        title="Random Cat!", color=discord.Color.random()
+                    ).set_image(url=data[0]["url"])
+                )
 
     @app_commands.command(name="owner", description="Owner only commands.")
     @is_owner()
