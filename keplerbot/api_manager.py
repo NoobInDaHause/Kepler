@@ -51,7 +51,7 @@ class ApiManager:
 
         Returns:
             True
-        
+
         Raises:
             KeyError: If the API key with the given name does not exist.
         """
