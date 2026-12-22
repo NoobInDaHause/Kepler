@@ -204,9 +204,11 @@ class Leveling(commands.Cog):
             .update_rate_limit()
         ):
             member_data = await self.db.get_member_data(guild_id, member_id)
-            now_exp = member_data["exp"] + random.randint(
-                guild_data["min_exp"], guild_data["max_exp"]
+            gained = int(
+                random.randint(guild_data["min_exp"], guild_data["max_exp"])
+                * guild_data["exp_multiplier"]
             )
+            now_exp = member_data["exp"] + gained
             old_level = member_data["level"]
             now_level = old_level
 
