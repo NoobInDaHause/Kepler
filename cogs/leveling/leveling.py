@@ -707,90 +707,83 @@ class Leveling(commands.Cog):
         )
 
     @levelingsettings.command(
-        name="setignoredchannel",
-        description="Add or remove an ignored channel for leveling.",
+        name="setignored",
+        description="Add or remove an ignored channel or role for leveling.",
     )
     @has_permissions(manage_guild=True)
     @app_commands.describe(
-        action="Add or remove a channel from the ignored list.",
-        channel="The text channel to ignore or unignore.",
+        action="Add or remove from the ignored list.",
+        channel="The text channel to ignore or unignore (optional).",
+        role="The role to ignore or unignore (optional).",
     )
-    async def levelingsettings_setignoredchannel(
+    async def levelingsettings_setignored(
         self,
         interaction: KeplerInteraction,
         action: Literal["add", "remove"],
-        channel: discord.TextChannel,
+        channel: discord.TextChannel = None,
+        role: discord.Role = None,
     ) -> None:
+        if (channel is None and role is None) or (
+            channel is not None and role is not None
+        ):
+            return await interaction.response_or_followup(
+                content="Please provide either a channel or a role, but not both.",
+                ephemeral=True,
+            )
+
         guild_id = interaction.guild.id
         guild_data = await self.db.get_guild_data(guild_id)
-        ignored_channels = guild_data["ignored_channels"]
 
-        if action == "add":
-            if channel.id in ignored_channels:
-                return await interaction.response_or_followup(
-                    content=f"{channel.mention} is already in the ignored channels list."
-                )
-            ignored_channels.append(channel.id)
-            resp = "Added"
+        if channel is not None:
+            ignored_channels = guild_data["ignored_channels"]
+            if action == "add":
+                if channel.id in ignored_channels:
+                    return await interaction.response_or_followup(
+                        content=f"{channel.mention} is already in the ignored channels list."
+                    )
+                ignored_channels.append(channel.id)
+                resp = "Added"
+            else:
+                if channel.id not in ignored_channels:
+                    return await interaction.response_or_followup(
+                        content=f"{channel.mention} is not in the ignored channels list."
+                    )
+                ignored_channels.remove(channel.id)
+                resp = "Removed"
+
+            await self.db.execute(
+                "INSERT INTO guilds (guild_id, ignored_channels) VALUES (?, ?) "
+                "ON CONFLICT(guild_id) DO UPDATE SET ignored_channels = excluded.ignored_channels",
+                (guild_id, orjson.dumps(ignored_channels).decode("utf-8")),
+            )
+            await interaction.response_or_followup(
+                content=f"{resp} {channel.mention} {('to' if action == 'add' else 'from')} ignored channels."
+            )
         else:
-            if channel.id not in ignored_channels:
-                return await interaction.response_or_followup(
-                    content=f"{channel.mention} is not in the ignored channels list."
-                )
-            ignored_channels.remove(channel.id)
-            resp = "Removed"
+            ignored_roles = guild_data["ignored_roles"]
+            if action == "add":
+                if role.id in ignored_roles:
+                    return await interaction.response_or_followup(
+                        content=f"**{role}** is already in the ignored roles list."
+                    )
+                ignored_roles.append(role.id)
+                resp = "Added"
+            else:
+                if role.id not in ignored_roles:
+                    return await interaction.response_or_followup(
+                        content=f"**{role}** is not in the ignored roles list."
+                    )
+                ignored_roles.remove(role.id)
+                resp = "Removed"
 
-        await self.db.execute(
-            "INSERT INTO guilds (guild_id, ignored_channels) VALUES (?, ?) "
-            "ON CONFLICT(guild_id) DO UPDATE SET ignored_channels = excluded.ignored_channels",
-            (guild_id, orjson.dumps(ignored_channels).decode("utf-8")),
-        )
-        await interaction.response_or_followup(
-            content=f"{resp} {channel.mention} {('to' if action == 'add' else 'from')} ignored channels."
-        )
-
-    @levelingsettings.command(
-        name="setignoredrole",
-        description="Add or remove an ignored role for leveling.",
-    )
-    @has_permissions(manage_guild=True)
-    @app_commands.describe(
-        action="Add or remove a role from the ignored list.",
-        role="The role to ignore or unignore.",
-    )
-    async def levelingsettings_setignoredrole(
-        self,
-        interaction: KeplerInteraction,
-        action: Literal["add", "remove"],
-        role: discord.Role,
-    ) -> None:
-        guild_id = interaction.guild.id
-        guild_data = await self.db.get_guild_data(guild_id)
-        ignored_roles = guild_data["ignored_roles"]
-
-        if action == "add":
-            if role.id in ignored_roles:
-                return await interaction.response_or_followup(
-                    content=f"{role.mention} is already in the ignored roles list."
-                )
-            ignored_roles.append(role.id)
-            resp = "Added"
-        else:
-            if role.id not in ignored_roles:
-                return await interaction.response_or_followup(
-                    content=f"{role.mention} is not in the ignored roles list."
-                )
-            ignored_roles.remove(role.id)
-            resp = "Removed"
-
-        await self.db.execute(
-            "INSERT INTO guilds (guild_id, ignored_roles) VALUES (?, ?) "
-            "ON CONFLICT(guild_id) DO UPDATE SET ignored_roles = excluded.ignored_roles",
-            (guild_id, orjson.dumps(ignored_roles).decode("utf-8")),
-        )
-        await interaction.response_or_followup(
-            content=f"{resp} {role.mention} {('to' if action == 'add' else 'from')} ignored roles."
-        )
+            await self.db.execute(
+                "INSERT INTO guilds (guild_id, ignored_roles) VALUES (?, ?) "
+                "ON CONFLICT(guild_id) DO UPDATE SET ignored_roles = excluded.ignored_roles",
+                (guild_id, orjson.dumps(ignored_roles).decode("utf-8")),
+            )
+            await interaction.response_or_followup(
+                content=f"{resp} **{role}** {('to' if action == 'add' else 'from')} ignored roles."
+            )
 
     @levelingsettings.command(
         name="viewsettings", description="View your guild leveling settings."
