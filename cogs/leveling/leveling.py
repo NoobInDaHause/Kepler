@@ -614,39 +614,33 @@ class Leveling(commands.Cog):
         )
 
     @levelingsettings.command(
-        name="setthreshold", description="Set the exp needed per level."
+        name="setmultiplier",
+        description="Set the experience multiplier for this guild.",
     )
     @has_permissions(manage_guild=True)
     @app_commands.describe(
-        base_exp="The base exp needed to level up. (default: 100)",
-        multiplier="The multiplier that multiplies the base threshold per level. (default: 1.15)",
+        multiplier="The multiplier to apply to gained experience (e.g. 1.5, 2.0).",
     )
-    async def levelingsettings_setthreshold(
-        self,
-        interaction: KeplerInteraction,
-        base_exp: int = 100,
-        multiplier: float = 1.15,
+    async def levelingsettings_setmultiplier(
+        self, interaction: KeplerInteraction, multiplier: float
     ) -> None:
-        guild_id = interaction.guild.id
-
-        if base_exp < 1 or multiplier < 0:
+        if multiplier <= 0 or multiplier > 10.0:
             return await interaction.response_or_followup(
-                "Invalid base exp or multiplier. Ensure that base exp is not less than 1 and "
-                "multiplier should not be lower than 0."
+                content="Multiplier must be greater than 0 and at most 10.0."
             )
 
+        guild_id = interaction.guild.id
         await self.db.execute(
             """
-            INSERT INTO guilds (guild_id, level_threshold, threshold_multiplier)
-            VALUES (?, ?, ?)
+            INSERT INTO guilds (guild_id, exp_multiplier)
+            VALUES (?, ?)
             ON CONFLICT (guild_id)
-            DO UPDATE SET level_threshold = excluded.level_threshold, threshold_multiplier = excluded.threshold_multiplier
+            DO UPDATE SET exp_multiplier = excluded.exp_multiplier
             """,
-            (guild_id, base_exp, multiplier),
+            (guild_id, multiplier),
         )
-
         await interaction.response_or_followup(
-            f"The base exp has been set to {base_exp} and will be multiplied by {multiplier} per level."
+            content=f"Experience multiplier has been set to **{multiplier}x**."
         )
 
     @levelingsettings.command(
