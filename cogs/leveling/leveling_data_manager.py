@@ -34,7 +34,8 @@ class LevelingDataBase(DataManager):
                 level_roles TEXT NOT NULL DEFAULT '{}',
                 accumulate_level_roles INTEGER NOT NULL DEFAULT 0,
                 ignored_channels TEXT NOT NULL DEFAULT '[]',
-                ignored_roles TEXT NOT NULL DEFAULT '[]'
+                ignored_roles TEXT NOT NULL DEFAULT '[]',
+                exp_multiplier FLOAT NOT NULL DEFAULT 1.0
             );
             """)
 
