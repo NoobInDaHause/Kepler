@@ -856,6 +856,7 @@ class Leveling(commands.Cog):
         desc = (
             f"Enabled: {bool(guild_data['enabled'])}\n"
             f"EXP range per message: {guild_data['min_exp']} - {guild_data['max_exp']}\n"
+            f"EXP multiplier: {guild_data.get('exp_multiplier', 1.0)}x\n"
             f"Message cooldown: {guild_data['rate']} per {guild_data['cooldown']} seconds.\n"
             f"Level threshold: base {guild_data['level_threshold']}, multiplier {guild_data['threshold_multiplier']}\n"
         )
