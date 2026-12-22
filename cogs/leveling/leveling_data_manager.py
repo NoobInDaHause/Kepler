@@ -39,7 +39,11 @@ class LevelingDataBase(DataManager):
             """)
 
         existing_guilds = await self.check_if_column_exists(
-            "guilds", "level_roles", "accumulate_level_roles", "ignored_channels", "ignored_roles"
+            "guilds",
+            "level_roles",
+            "accumulate_level_roles",
+            "ignored_channels",
+            "ignored_roles",
         )
 
         to_execute = []
