@@ -614,6 +614,42 @@ class Leveling(commands.Cog):
         )
 
     @levelingsettings.command(
+        name="setthreshold", description="Set the exp needed per level."
+    )
+    @has_permissions(manage_guild=True)
+    @app_commands.describe(
+        base_exp="The base exp needed to level up. (default: 100)",
+        multiplier="The multiplier that multiplies the base threshold per level. (default: 1.15)",
+    )
+    async def levelingsettings_setthreshold(
+        self,
+        interaction: KeplerInteraction,
+        base_exp: int = 100,
+        multiplier: float = 1.15,
+    ) -> None:
+        guild_id = interaction.guild.id
+
+        if base_exp < 1 or multiplier < 0:
+            return await interaction.response_or_followup(
+                "Invalid base exp or multiplier. Ensure that base exp is not less than 1 and "
+                "multiplier should not be lower than 0."
+            )
+
+        await self.db.execute(
+            """
+            INSERT INTO guilds (guild_id, level_threshold, threshold_multiplier)
+            VALUES (?, ?, ?)
+            ON CONFLICT (guild_id)
+            DO UPDATE SET level_threshold = excluded.level_threshold, threshold_multiplier = excluded.threshold_multiplier
+            """,
+            (guild_id, base_exp, multiplier),
+        )
+
+        await interaction.response_or_followup(
+            f"The base exp has been set to {base_exp} and will be multiplied by {multiplier} per level."
+        )
+
+    @levelingsettings.command(
         name="setmultiplier",
         description="Set the experience multiplier for this guild.",
     )
