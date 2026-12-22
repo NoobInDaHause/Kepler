@@ -32,12 +32,14 @@ class LevelingDataBase(DataManager):
                 level_threshold INTEGER NOT NULL DEFAULT 100,
                 levelup_channel INTEGER,
                 level_roles TEXT NOT NULL DEFAULT '{}',
-                accumulate_level_roles INTEGER NOT NULL DEFAULT 0
+                accumulate_level_roles INTEGER NOT NULL DEFAULT 0,
+                ignored_channels TEXT NOT NULL DEFAULT '[]',
+                ignored_roles TEXT NOT NULL DEFAULT '[]'
             );
             """)
 
         existing_guilds = await self.check_if_column_exists(
-            "guilds", "level_roles", "accumulate_level_roles"
+            "guilds", "level_roles", "accumulate_level_roles", "ignored_channels", "ignored_roles"
         )
 
         to_execute = []
@@ -48,6 +50,10 @@ class LevelingDataBase(DataManager):
             to_execute.append(
                 "ADD COLUMN accumulate_level_roles INTEGER NOT NULL DEFAULT 0"
             )
+        if not existing_guilds["ignored_channels"]:
+            to_execute.append("ADD COLUMN ignored_channels TEXT NOT NULL DEFAULT '[]'")
+        if not existing_guilds["ignored_roles"]:
+            to_execute.append("ADD COLUMN ignored_roles TEXT NOT NULL DEFAULT '[]'")
 
         for alter_statement in to_execute:
             await self.execute(f"ALTER TABLE guilds {alter_statement}")
@@ -71,6 +77,8 @@ class LevelingDataBase(DataManager):
                 "levelup_channel": result[8],
                 "level_roles": orjson.loads(result[9]),
                 "accumulate_level_roles": result[10],
+                "ignored_channels": orjson.loads(result[11]),
+                "ignored_roles": orjson.loads(result[12]),
             }
 
         return {
@@ -84,6 +92,8 @@ class LevelingDataBase(DataManager):
             "levelup_channel": None,
             "level_roles": {},
             "accumulate_level_roles": 0,
+            "ignored_channels": [],
+            "ignored_roles": [],
         }
 
     async def get_member_data(self, guild_id: int, member_id: int) -> Dict[str, int]:
