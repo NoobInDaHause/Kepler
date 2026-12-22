@@ -660,33 +660,88 @@ class Leveling(commands.Cog):
 
     @levelingsettings.command(
         name="setmultiplier",
-        description="Set the experience multiplier for this guild.",
+        description="Set base, channel, or role experience multipliers.",
     )
     @has_permissions(manage_guild=True)
     @app_commands.describe(
-        multiplier="The multiplier to apply to gained experience (e.g. 1.5, 2.0).",
+        target="Apply multiplier to the server base, a specific channel, or a specific role.",
+        multiplier="The multiplier value (e.g. 1.5, 2.0). Set to 1.0 or 0 to remove for channel/role.",
+        channel="The target channel (required if target is channel).",
+        role="The target role (required if target is role).",
     )
     async def levelingsettings_setmultiplier(
-        self, interaction: KeplerInteraction, multiplier: float
+        self,
+        interaction: KeplerInteraction,
+        target: Literal["server", "channel", "role"],
+        multiplier: float,
+        channel: discord.TextChannel = None,
+        role: discord.Role = None,
     ) -> None:
-        if multiplier <= 0 or multiplier > 10.0:
+        if multiplier < 0 or multiplier > 10.0:
             return await interaction.response_or_followup(
-                content="Multiplier must be greater than 0 and at most 10.0."
+                content="Multiplier must be between 0 and 10.0.", ephemeral=True
             )
 
         guild_id = interaction.guild.id
-        await self.db.execute(
-            """
-            INSERT INTO guilds (guild_id, exp_multiplier)
-            VALUES (?, ?)
-            ON CONFLICT (guild_id)
-            DO UPDATE SET exp_multiplier = excluded.exp_multiplier
-            """,
-            (guild_id, multiplier),
-        )
-        await interaction.response_or_followup(
-            content=f"Experience multiplier has been set to **{multiplier}x**."
-        )
+        guild_data = await self.db.get_guild_data(guild_id)
+
+        if target == "server":
+            await self.db.execute(
+                """
+                INSERT INTO guilds (guild_id, exp_multiplier)
+                VALUES (?, ?)
+                ON CONFLICT (guild_id)
+                DO UPDATE SET exp_multiplier = excluded.exp_multiplier
+                """,
+                (guild_id, multiplier),
+            )
+            await interaction.response_or_followup(
+                content=f"Base server experience multiplier has been set to **{multiplier}x**."
+            )
+        elif target == "channel":
+            if not channel:
+                return await interaction.response_or_followup(
+                    content="You must specify a channel when target is channel.",
+                    ephemeral=True,
+                )
+            chan_mults = guild_data["channel_multipliers"]
+            if multiplier <= 1.0:
+                chan_mults.pop(str(channel.id), None)
+                resp = "Removed"
+            else:
+                chan_mults[str(channel.id)] = multiplier
+                resp = f"Set to **{multiplier}x**"
+
+            await self.db.execute(
+                "INSERT INTO guilds (guild_id, channel_multipliers) VALUES (?, ?) "
+                "ON CONFLICT(guild_id) DO UPDATE SET channel_multipliers = excluded.channel_multipliers",
+                (guild_id, orjson.dumps(chan_mults).decode("utf-8")),
+            )
+            await interaction.response_or_followup(
+                content=f"Channel multiplier for {channel.mention}: {resp}."
+            )
+        else:
+            if not role:
+                return await interaction.response_or_followup(
+                    content="You must specify a role when target is role.",
+                    ephemeral=True,
+                )
+            role_mults = guild_data["role_multipliers"]
+            if multiplier <= 1.0:
+                role_mults.pop(str(role.id), None)
+                resp = "Removed"
+            else:
+                role_mults[str(role.id)] = multiplier
+                resp = f"Set to **{multiplier}x**"
+
+            await self.db.execute(
+                "INSERT INTO guilds (guild_id, role_multipliers) VALUES (?, ?) "
+                "ON CONFLICT(guild_id) DO UPDATE SET role_multipliers = excluded.role_multipliers",
+                (guild_id, orjson.dumps(role_mults).decode("utf-8")),
+            )
+            await interaction.response_or_followup(
+                content=f"Role multiplier for **{role.name}**: {resp}."
+            )
 
     @levelingsettings.command(
         name="setlevelrole", description="Add/update/remove a role to a certain level."
