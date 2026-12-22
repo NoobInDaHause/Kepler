@@ -204,11 +204,24 @@ class Leveling(commands.Cog):
             .update_rate_limit()
         ):
             member_data = await self.db.get_member_data(guild_id, member_id)
-            gained = int(
-                random.randint(guild_data["min_exp"], guild_data["max_exp"])
-                * guild_data["exp_multiplier"]
+            base_exp = random.randint(
+                guild_data["min_exp"], guild_data["max_exp"]
             )
-            now_exp = member_data["exp"] + gained
+            multiplier = guild_data["exp_multiplier"]
+
+            if str(message.channel.id) in guild_data["channel_multipliers"]:
+                multiplier *= guild_data["channel_multipliers"][
+                    str(message.channel.id)
+                ]
+
+            if isinstance(message.author, discord.Member):
+                role_mults = guild_data["role_multipliers"]
+                for r in message.author.roles:
+                    if str(r.id) in role_mults:
+                        multiplier *= role_mults[str(r.id)]
+
+            gained = int(base_exp * multiplier)
+            now_exp = member_data["exp"] + max(1, gained)
             old_level = member_data["level"]
             now_level = old_level
 
