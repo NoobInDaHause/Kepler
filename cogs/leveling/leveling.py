@@ -958,6 +958,26 @@ class Leveling(commands.Cog):
         else:
             desc += "None\n"
 
+        desc += "Channel multipliers:\n"
+        if chan_mults := guild_data.get("channel_multipliers"):
+            for cid, mult in chan_mults.items():
+                if chan := interaction.guild.get_channel(int(cid)):
+                    desc += f"{chan.mention}: {mult}x\n"
+                else:
+                    desc += f"Channel ID {cid}: {mult}x\n"
+        else:
+            desc += "None\n"
+
+        desc += "Role multipliers:\n"
+        if role_mults := guild_data.get("role_multipliers"):
+            for rid, mult in role_mults.items():
+                if r := interaction.guild.get_role(int(rid)):
+                    desc += f"{r.mention}: {mult}x\n"
+                else:
+                    desc += f"Role ID {rid}: {mult}x\n"
+        else:
+            desc += "None\n"
+
         embed = discord.Embed(
             title=f"Leveling settings for {interaction.guild}",
             description=desc,
