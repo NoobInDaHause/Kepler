@@ -35,7 +35,9 @@ class LevelingDataBase(DataManager):
                 accumulate_level_roles INTEGER NOT NULL DEFAULT 0,
                 ignored_channels TEXT NOT NULL DEFAULT '[]',
                 ignored_roles TEXT NOT NULL DEFAULT '[]',
-                exp_multiplier FLOAT NOT NULL DEFAULT 1.0
+                exp_multiplier FLOAT NOT NULL DEFAULT 1.0,
+                channel_multipliers TEXT NOT NULL DEFAULT '{}',
+                role_multipliers TEXT NOT NULL DEFAULT '{}'
             );
             """)
 
@@ -46,6 +48,8 @@ class LevelingDataBase(DataManager):
             "ignored_channels",
             "ignored_roles",
             "exp_multiplier",
+            "channel_multipliers",
+            "role_multipliers",
         )
 
         to_execute = []
@@ -62,6 +66,10 @@ class LevelingDataBase(DataManager):
             to_execute.append("ADD COLUMN ignored_roles TEXT NOT NULL DEFAULT '[]'")
         if not existing_guilds["exp_multiplier"]:
             to_execute.append("ADD COLUMN exp_multiplier FLOAT NOT NULL DEFAULT 1.0")
+        if not existing_guilds["channel_multipliers"]:
+            to_execute.append("ADD COLUMN channel_multipliers TEXT NOT NULL DEFAULT '{}'")
+        if not existing_guilds["role_multipliers"]:
+            to_execute.append("ADD COLUMN role_multipliers TEXT NOT NULL DEFAULT '{}'")
 
         for alter_statement in to_execute:
             await self.execute(f"ALTER TABLE guilds {alter_statement}")
@@ -88,6 +96,8 @@ class LevelingDataBase(DataManager):
                 "ignored_channels": orjson.loads(result[11]),
                 "ignored_roles": orjson.loads(result[12]),
                 "exp_multiplier": result[13],
+                "channel_multipliers": orjson.loads(result[14]),
+                "role_multipliers": orjson.loads(result[15]),
             }
 
         return {
@@ -104,6 +114,8 @@ class LevelingDataBase(DataManager):
             "ignored_channels": [],
             "ignored_roles": [],
             "exp_multiplier": 1.0,
+            "channel_multipliers": {},
+            "role_multipliers": {},
         }
 
     async def get_member_data(self, guild_id: int, member_id: int) -> Dict[str, int]:
