@@ -182,6 +182,15 @@ class Leveling(commands.Cog):
         if guild_data["enabled"] == 0:
             return
 
+        if message.channel.id in guild_data["ignored_channels"]:
+            return
+
+        if isinstance(message.author, discord.Member):
+            if any(
+                role.id in guild_data["ignored_roles"] for role in message.author.roles
+            ):
+                return
+
         if (
             not self.cooldowns.setdefault(
                 guild_id,
@@ -698,6 +707,92 @@ class Leveling(commands.Cog):
         )
 
     @levelingsettings.command(
+        name="setignoredchannel",
+        description="Add or remove an ignored channel for leveling.",
+    )
+    @has_permissions(manage_guild=True)
+    @app_commands.describe(
+        action="Add or remove a channel from the ignored list.",
+        channel="The text channel to ignore or unignore.",
+    )
+    async def levelingsettings_setignoredchannel(
+        self,
+        interaction: KeplerInteraction,
+        action: Literal["add", "remove"],
+        channel: discord.TextChannel,
+    ) -> None:
+        guild_id = interaction.guild.id
+        guild_data = await self.db.get_guild_data(guild_id)
+        ignored_channels = guild_data["ignored_channels"]
+
+        if action == "add":
+            if channel.id in ignored_channels:
+                return await interaction.response_or_followup(
+                    content=f"{channel.mention} is already in the ignored channels list."
+                )
+            ignored_channels.append(channel.id)
+            resp = "Added"
+        else:
+            if channel.id not in ignored_channels:
+                return await interaction.response_or_followup(
+                    content=f"{channel.mention} is not in the ignored channels list."
+                )
+            ignored_channels.remove(channel.id)
+            resp = "Removed"
+
+        await self.db.execute(
+            "INSERT INTO guilds (guild_id, ignored_channels) VALUES (?, ?) "
+            "ON CONFLICT(guild_id) DO UPDATE SET ignored_channels = excluded.ignored_channels",
+            (guild_id, orjson.dumps(ignored_channels).decode("utf-8")),
+        )
+        await interaction.response_or_followup(
+            content=f"{resp} {channel.mention} {('to' if action == 'add' else 'from')} ignored channels."
+        )
+
+    @levelingsettings.command(
+        name="setignoredrole",
+        description="Add or remove an ignored role for leveling.",
+    )
+    @has_permissions(manage_guild=True)
+    @app_commands.describe(
+        action="Add or remove a role from the ignored list.",
+        role="The role to ignore or unignore.",
+    )
+    async def levelingsettings_setignoredrole(
+        self,
+        interaction: KeplerInteraction,
+        action: Literal["add", "remove"],
+        role: discord.Role,
+    ) -> None:
+        guild_id = interaction.guild.id
+        guild_data = await self.db.get_guild_data(guild_id)
+        ignored_roles = guild_data["ignored_roles"]
+
+        if action == "add":
+            if role.id in ignored_roles:
+                return await interaction.response_or_followup(
+                    content=f"{role.mention} is already in the ignored roles list."
+                )
+            ignored_roles.append(role.id)
+            resp = "Added"
+        else:
+            if role.id not in ignored_roles:
+                return await interaction.response_or_followup(
+                    content=f"{role.mention} is not in the ignored roles list."
+                )
+            ignored_roles.remove(role.id)
+            resp = "Removed"
+
+        await self.db.execute(
+            "INSERT INTO guilds (guild_id, ignored_roles) VALUES (?, ?) "
+            "ON CONFLICT(guild_id) DO UPDATE SET ignored_roles = excluded.ignored_roles",
+            (guild_id, orjson.dumps(ignored_roles).decode("utf-8")),
+        )
+        await interaction.response_or_followup(
+            content=f"{resp} {role.mention} {('to' if action == 'add' else 'from')} ignored roles."
+        )
+
+    @levelingsettings.command(
         name="viewsettings", description="View your guild leveling settings."
     )
     @has_permissions(manage_guild=True)
@@ -736,6 +831,18 @@ class Leveling(commands.Cog):
             desc += "No level roles set.\n"
 
         desc += f"Accumulate/replace level roles: {'Accumulate' if guild_data.get('accumulate_level_roles') else 'Replace'}\n"
+
+        desc += "Ignored channels:\n"
+        if ignored_channels := guild_data.get("ignored_channels"):
+            desc += ", ".join(f"<#{cid}>" for cid in ignored_channels) + "\n"
+        else:
+            desc += "None\n"
+
+        desc += "Ignored roles:\n"
+        if ignored_roles := guild_data.get("ignored_roles"):
+            desc += ", ".join(f"<@&{rid}>" for rid in ignored_roles) + "\n"
+        else:
+            desc += "None\n"
 
         embed = discord.Embed(
             title=f"Leveling settings for {interaction.guild}",
