@@ -120,7 +120,7 @@ OWNER_COMMANDS = (
     ),
     OwnerCommand("listapi", "Check the list of apis."),
     OwnerCommand(
-        "randomcatimage", "Get a random cat image."
+        "amarilevel", "View your level from AmariBot."
     ),  # time to test api manager
 )
 
@@ -371,8 +371,8 @@ class OwnerView(discord.ui.View):
                 await self.cog.handle_apis(interaction, name, arguments)
                 return
 
-            if name == "randomcatimage":
-                await self.cog.randomcatimage(interaction)
+            if name == "amarilevel":
+                await self.cog.amarilevel(interaction)
                 return
 
         except ValueError as error:

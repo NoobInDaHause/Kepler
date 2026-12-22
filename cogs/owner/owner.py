@@ -4,7 +4,7 @@ from io import BytesIO
 from pathlib import Path
 from typing import List, Literal, Tuple
 
-import aiohttp
+import amari
 import discord
 from discord import app_commands
 from discord.ext import commands
@@ -430,35 +430,42 @@ class Owner(commands.Cog):
 
         await interaction.response_or_followup(content=response)
 
-    async def randomcatimage(self, interaction: KeplerInteraction) -> None:
+    async def amarilevel(self, interaction: KeplerInteraction) -> None:
         await interaction.response.defer(thinking=True)
 
         try:
-            api_key = interaction.client.api_manager.get_api("CAT_API")
+            api_key = interaction.client.api_manager.get_api("AMARI")
         except KeyError:
             return await interaction.response_or_followup(
-                content="The Cat API key hasn't been configured! Get an API here: "
-                "https://thecatapi.com/en and set the name for it as CAT_API in owner command."
+                content="The Amari API key hasn't been configured! Join the AmariBot support server "
+                "and request an API here: "
+                "https://amaribot.com/ and set the name for it as AMARI in owner command."
             )
 
-        url = "https://api.thecatapi.com/v1/images/search"
-
-        headers = {"x-api-key": api_key}
-
-        async with aiohttp.ClientSession() as session:
-            async with session.get(
-                url,
-                headers=headers,
-                params={"limit": 1},
-                timeout=aiohttp.ClientTimeout(total=10),
-            ) as response:
-                data = await response.json()
-
-                await interaction.response_or_followup(
-                    embed=discord.Embed(
-                        title="Random Cat!", color=discord.Color.random()
-                    ).set_image(url=data[0]["url"])
+        try:
+            _amari = amari.AmariClient(api_key)
+            lb = await _amari.fetch_full_leaderboard(interaction.guild.id)
+            memb = await _amari.fetch_user(interaction.guild.id, interaction.user.id)
+            rank = lb.get_user(interaction.user.id)
+            await interaction.response_or_followup(
+                embed=discord.Embed(
+                    title="Amari Rank",
+                    description=(
+                        f"- **Rank**: {rank.position + 1:,}\n"
+                        f"- **Level**: {memb.level:,}\n"
+                        f"- **EXP**: {memb.exp:,}\n"
+                        f"- **Weekly EXP**: {memb.weeklyexp:,}"
+                    ),
+                    colour=interaction.user.colour,
+                    timestamp=discord.utils.utcnow(),
                 )
+                .set_thumbnail(url=interaction.user.display_avatar.url)
+                .set_footer(text=interaction.user, icon_url=interaction.guild.icon)
+            )
+        except Exception as e:
+            self.log.exception(str(e), exc_info=e)
+            await interaction.response_or_followup(content="An error has occurred.")
+        await _amari.close()
 
     @app_commands.command(name="owner", description="Owner only commands.")
     @is_owner()

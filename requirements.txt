@@ -4,3 +4,4 @@ aiohttp
 packaging
 python-dotenv
 orjson
+amari
