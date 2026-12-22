@@ -10,7 +10,7 @@ from keplerbot import Kepler, Settings
 from keplerbot.interaction import KeplerInteraction
 
 
-def setup_lopgging():
+def setup_logging():
     logging.basicConfig(
         level=logging.INFO,
         handlers=[
@@ -35,7 +35,7 @@ def init_dotenv() -> None:
 
 
 async def run_bot() -> int:
-    setup_lopgging()
+    setup_logging()
     init_dotenv()
 
     settings = await Settings.initialize()
