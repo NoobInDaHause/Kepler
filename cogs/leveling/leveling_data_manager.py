@@ -87,6 +87,7 @@ class LevelingDataBase(DataManager):
                 "accumulate_level_roles": result[10],
                 "ignored_channels": orjson.loads(result[11]),
                 "ignored_roles": orjson.loads(result[12]),
+                "exp_multiplier": result[13],
             }
 
         return {
@@ -102,6 +103,7 @@ class LevelingDataBase(DataManager):
             "accumulate_level_roles": 0,
             "ignored_channels": [],
             "ignored_roles": [],
+            "exp_multiplier": 1.0,
         }
 
     async def get_member_data(self, guild_id: int, member_id: int) -> Dict[str, int]:
