@@ -67,7 +67,9 @@ class LevelingDataBase(DataManager):
         if not existing_guilds["exp_multiplier"]:
             to_execute.append("ADD COLUMN exp_multiplier FLOAT NOT NULL DEFAULT 1.0")
         if not existing_guilds["channel_multipliers"]:
-            to_execute.append("ADD COLUMN channel_multipliers TEXT NOT NULL DEFAULT '{}'")
+            to_execute.append(
+                "ADD COLUMN channel_multipliers TEXT NOT NULL DEFAULT '{}'"
+            )
         if not existing_guilds["role_multipliers"]:
             to_execute.append("ADD COLUMN role_multipliers TEXT NOT NULL DEFAULT '{}'")
 
