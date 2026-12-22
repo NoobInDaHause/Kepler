@@ -45,6 +45,7 @@ class LevelingDataBase(DataManager):
             "accumulate_level_roles",
             "ignored_channels",
             "ignored_roles",
+            "exp_multiplier",
         )
 
         to_execute = []
@@ -59,6 +60,8 @@ class LevelingDataBase(DataManager):
             to_execute.append("ADD COLUMN ignored_channels TEXT NOT NULL DEFAULT '[]'")
         if not existing_guilds["ignored_roles"]:
             to_execute.append("ADD COLUMN ignored_roles TEXT NOT NULL DEFAULT '[]'")
+        if not existing_guilds["exp_multiplier"]:
+            to_execute.append("ADD COLUMN exp_multiplier FLOAT NOT NULL DEFAULT 1.0")
 
         for alter_statement in to_execute:
             await self.execute(f"ALTER TABLE guilds {alter_statement}")
