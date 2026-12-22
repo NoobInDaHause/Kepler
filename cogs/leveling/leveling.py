@@ -278,9 +278,33 @@ class Leveling(commands.Cog):
 
         exp = member_data["exp"]
 
+        rank_result = await self.db.execute(
+            """
+            SELECT COUNT(*) + 1
+            FROM members
+            WHERE guild_id = ? AND (
+                level > ?
+                OR (level = ? AND exp > ?)
+                OR (level = ? AND exp = ? AND member_id < ?)
+            )
+            """,
+            (
+                guild_id,
+                member_data["level"],
+                member_data["level"],
+                exp,
+                member_data["level"],
+                exp,
+                member_id,
+            ),
+            select=True,
+        )
+        rank = rank_result[0] if rank_result else 1
+
         embed = discord.Embed(
             title=f"{member.name}'s Level",
-            description=f"Level: {member_data['level']}\nExperience: {exp}/{threshold}\n"
+            description=f"Rank: **#{rank}**\n"
+            f"Level: {member_data['level']}\nExperience: {exp}/{threshold}\n"
             f"{self.make_progress_bar(exp, threshold)}",
             color=member.colour,
         )
