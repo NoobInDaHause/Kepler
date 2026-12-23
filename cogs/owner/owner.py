@@ -333,21 +333,22 @@ class Owner(commands.Cog):
             with redirect_stdout(stdout):
                 result = await environment["_evaluate"]()
 
-            printed = stdout.getvalue()
-            if printed and result is not None:
-                output = f"{printed.rstrip()}\n{repr(result)}"
-            elif printed:
-                output = printed.rstrip()
-            elif result is not None:
-                output = repr(result)
-            else:
-                output = "No output."
+            printed = stdout.getvalue().rstrip()
+            returned = (
+                repr(result)
+                if result is not None and not isinstance(result, discord.Message)
+                else ""
+            )
+            output = "\n".join(part for part in (printed, returned) if part)
         except Exception:
             output = "".join(traceback.format_exc(limit=10)).strip()
 
+        if not output:
+            return
+
         pages = [
             f"```py\n{page}\n```"
-            for page in pagify(output or "No output.", page_length=1900)
+            for page in pagify(output, page_length=1900)
         ]
 
         if len(pages) == 1:
