@@ -273,6 +273,15 @@ class Owner(commands.Cog):
             content="Send the Python code to evaluate in this channel within 2 minutes.",
         )
 
+        environment = {
+            "interaction": interaction,
+            "guild": interaction.guild,
+            "channel": interaction.channel,
+            "author": interaction.user,
+            "user": interaction.user,
+        }
+        environment |= self.bot.eval_env_values
+
         try:
             message = await self.bot.wait_for(
                 "message",
@@ -283,6 +292,7 @@ class Owner(commands.Cog):
                 timeout=120,
             )
             await m.delete()
+            environment["message"] = message
         except asyncio.TimeoutError:
             await m.edit(content="You took too long to respond.")
             await m.delete(delay=5.0)
@@ -295,15 +305,6 @@ class Owner(commands.Cog):
             flags=re.IGNORECASE | re.DOTALL,
         ):
             code = code_fence[1]
-
-        environment = {
-            "interaction": interaction,
-            "guild": interaction.guild,
-            "channel": interaction.channel,
-            "author": interaction.user,
-            "user": interaction.user,
-        }
-        environment |= self.bot.eval_env_values
 
         succeeded = "❌"
         try:
