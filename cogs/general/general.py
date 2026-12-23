@@ -23,6 +23,12 @@ class General(commands.Cog):
         self.bot = bot
         self.log = logging.getLogger(f"Kepler.{self.__class__.__name__}")
 
+    async def cog_load(self):
+        self.bot.add_eval_env_values("general", self)
+
+    async def cog_unload(self):
+        self.bot.remove_eval_env_values("general")
+
     @staticmethod
     def latency_colour(latency_ms: float) -> discord.Colour:
         if latency_ms < 100:

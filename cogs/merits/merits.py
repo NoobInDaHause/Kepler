@@ -24,6 +24,10 @@ class Merits(commands.Cog):
 
     async def cog_load(self) -> None:
         await self.db.initialize()
+        self.bot.add_eval_env_values("merits", self)
+
+    async def cog_unload(self):
+        self.bot.remove_eval_env_values("merits")
 
     async def _get_new_merits(
         self,

@@ -380,11 +380,13 @@ class Moderation(commands.GroupCog, group_name="moderation"):
     async def cog_load(self) -> None:
         await self.db.initialize()
         self.bot.loop.create_task(self.init_tempbans())
+        self.bot.add_eval_env_values("moderation", self)
 
     async def cog_unload(self):
         for task in self.tempban_tasks.values():
             task.cancel()
         self.initialized.clear()
+        self.bot.remove_eval_env_values("moderation")
 
     async def tempban_loop(self, obj: TempbanObject):
         await self.initialized.wait()

@@ -79,6 +79,10 @@ class Leveling(commands.Cog):
 
     async def cog_load(self) -> None:
         await self.db.initialize()
+        self.bot.add_eval_env_values("leveling", self)
+
+    async def cog_unload(self):
+        self.bot.remove_eval_env_values("leveling")
 
     async def announce_levelup(
         self,

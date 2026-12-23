@@ -28,9 +28,11 @@ class GuildTools(commands.GroupCog, group_name="guildtools"):
     async def cog_load(self) -> None:
         await self.db.initialize()
         self.bot.add_view(self.view)
+        self.bot.add_eval_env_values("guildtools", self)
 
     async def cog_unload(self) -> None:
         self.view.stop()
+        self.bot.remove_eval_env_values("guildtools")
 
     @commands.Cog.listener("on_member_join")
     async def dm_on_join(self, member: discord.Member) -> None:

@@ -1,6 +1,11 @@
+import asyncio
+import ast
 import logging
+import re
+import traceback
+from contextlib import redirect_stdout
 from datetime import datetime, timezone
-from io import BytesIO
+from io import BytesIO, StringIO
 from pathlib import Path
 from typing import List, Literal, Tuple
 
@@ -30,6 +35,12 @@ class Owner(commands.Cog):
         super().__init__()
         self.bot = bot
         self.log = logging.getLogger(f"Kepler.{self.__class__.__name__}")
+
+    async def cog_load(self):
+        self.bot.add_eval_env_values("owner", self)
+
+    async def cog_unload(self):
+        self.bot.remove_eval_env_values("owner")
 
     @staticmethod
     def cog_exists(cog_name: str) -> bool:
@@ -256,6 +267,94 @@ class Owner(commands.Cog):
         pages = [f"```text\n{page}\n```" for page in pagify(logs, page_length=1900)]
 
         await PaginatorView(interaction, pages).start()
+
+    async def evaluate(self, interaction: KeplerInteraction) -> None:
+        m = await interaction.response_or_followup(
+            content="Send the Python code to evaluate in this channel within 2 minutes.",
+        )
+
+        try:
+            message = await self.bot.wait_for(
+                "message",
+                check=lambda message: (
+                    message.author.id == interaction.user.id
+                    and message.channel == interaction.channel
+                ),
+                timeout=120,
+            )
+        except asyncio.TimeoutError:
+            await m.edit(
+                content="You took too long to respond."
+            )
+            await m.delete(delay=5.0)
+            return
+
+        code = message.content.strip()
+        if code_fence := re.fullmatch(
+            r"```(?:py|python)?[ \t]*\r?\n(.*?)\r?\n?```",
+            code,
+            flags=re.IGNORECASE | re.DOTALL,
+        ):
+            code = code_fence[1]
+
+        environment = {
+            "interaction": interaction,
+            "guild": interaction.guild,
+            "channel": interaction.channel,
+            "author": interaction.user,
+            "user": interaction.user,
+        }
+        environment |= self.bot.eval_env_values
+
+        try:
+            parsed = ast.parse(code, filename="<eval>", mode="exec")
+            if parsed.body and isinstance(parsed.body[-1], ast.Expr):
+                parsed.body[-1] = ast.Return(parsed.body[-1].value)
+
+            function = ast.AsyncFunctionDef(
+                name="_evaluate",
+                args=ast.arguments(
+                    posonlyargs=[],
+                    args=[],
+                    kwonlyargs=[],
+                    kw_defaults=[],
+                    defaults=[],
+                ),
+                body=parsed.body or [ast.Pass()],
+                decorator_list=[],
+                returns=None,
+                type_comment=None,
+            )
+            ast.fix_missing_locations(function)
+            module = ast.Module(body=[function], type_ignores=[])
+            ast.fix_missing_locations(module)
+            exec(compile(module, "<eval>", "exec"), environment)
+
+            stdout = StringIO()
+            with redirect_stdout(stdout):
+                result = await environment["_evaluate"]()
+
+            printed = stdout.getvalue()
+            if printed and result is not None:
+                output = f"{printed.rstrip()}\n{repr(result)}"
+            elif printed:
+                output = printed.rstrip()
+            elif result is not None:
+                output = repr(result)
+            else:
+                output = "No output."
+        except Exception:
+            output = "".join(traceback.format_exc(limit=10)).strip()
+
+        pages = [
+            f"```py\n{page}\n```"
+            for page in pagify(output or "No output.", page_length=1900)
+        ]
+
+        if len(pages) == 1:
+            await interaction.response_or_followup(content=pages[0])
+        else:
+            await PaginatorView(interaction, pages).start()
 
     async def _colour(self, interaction: KeplerInteraction, colour: str):
         dc = discord.Colour.from_str(colour)

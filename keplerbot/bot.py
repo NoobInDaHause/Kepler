@@ -2,11 +2,12 @@ import contextlib
 import logging
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Dict, List, Optional, Union, cast
+from typing import Any, Dict, List, Optional, Union, cast
 
 import aiohttp
 import discord
 import orjson
+from discord import app_commands
 from discord.ext import commands
 from packaging.version import Version
 
@@ -47,6 +48,12 @@ class Kepler(commands.AutoShardedBot):
         self.exit_code = 0
         self.help_slash_command = HelpSlashCommand(self)
         self.api_manager = ApiManager()
+        self.eval_env_values = {
+            "bot": self,
+            "discord": discord,
+            "commands": commands,
+            "app_commands": app_commands,
+        }
 
     @property
     def colour(self) -> discord.Colour:
@@ -350,3 +357,15 @@ class Kepler(commands.AutoShardedBot):
             self.log.info("Successfully logged the log file.")
             timestamp = datetime.now(timezone.utc).strftime("%Y-%m-%d, %H-%M-%S")
             log_file.rename(history_path / f"{timestamp}.log")
+
+    def add_eval_env_values(self, name: str, value: Any) -> None:
+        if name in self.eval_env_values:
+            raise ValueError(f"The name {name!r} already exists remove it first.")
+
+        self.eval_env_values[name] = value
+
+    def remove_eval_env_values(self, name: str) -> None:
+        if name not in self.eval_env_values:
+            raise KeyError(f"The name {name!r} does not exist.")
+
+        del self.eval_env_values[name]

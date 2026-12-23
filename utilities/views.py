@@ -18,10 +18,12 @@ class PaginatorView(discord.ui.View):
         pages: List[Union[str, discord.Embed]],
         timeout: float = 30.0,
         delete_message_when_closed: bool = False,
+        ephemeral: bool = False,
     ):
         super().__init__(timeout=timeout)
         self.interaction = interaction
         self.pages = pages
+        self.ephemeral = ephemeral
         self.message: Optional[Union[discord.Message, discord.WebhookMessage]] = None
         self.current_page = 0
         self.delete_message_when_closed = delete_message_when_closed
@@ -34,6 +36,7 @@ class PaginatorView(discord.ui.View):
             content=content,
             embed=embed,
             view=self,
+            ephemeral=self.ephemeral,
         )
         self.update_button_states()
 

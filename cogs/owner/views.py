@@ -50,6 +50,10 @@ OWNER_COMMANDS = (
         "Shows the console logs, with pagination when needed.",
     ),
     OwnerCommand(
+        "eval",
+        "Evaluates Python code in the bot process.",
+    ),
+    OwnerCommand(
         "botcolour",
         "Changes the bot's embed colour. Leave blank to reset to the default.",
         (CommandArgument("Hex colour (optional)", "For example: #276a8a"),),
@@ -330,6 +334,10 @@ class OwnerView(discord.ui.View):
 
             if name == "consolelogs":
                 await self.cog.console_logs(interaction)
+                return
+
+            if name == "eval":
+                await self.cog.evaluate(interaction)
                 return
 
             if name == "botcolour":
