@@ -305,7 +305,7 @@ class Owner(commands.Cog):
         }
         environment |= self.bot.eval_env_values
 
-        succeeded = False
+        succeeded = "❌"
         try:
             parsed = ast.parse(code, filename="<eval>", mode="exec")
             if parsed.body and isinstance(parsed.body[-1], ast.Expr):
@@ -341,14 +341,16 @@ class Owner(commands.Cog):
                 else ""
             )
             output = "\n".join(part for part in (printed, returned) if part)
-            succeeded = True
+            succeeded = "✅"
         except Exception:
             output = "".join(traceback.format_exc(limit=10)).strip()
 
         try:
-            await message.add_reaction("✅" if succeeded else "❌")
-        except discord.HTTPException as error:
-            self.log.warning("Failed to add eval status reaction: %s", error)
+            await message.add_reaction(succeeded)
+        except discord.errors.Forbidden:
+            await message.reply(
+                content=succeeded, allowed_mentions=discord.AllowedMentions.none()
+            )
 
         if not output:
             return
