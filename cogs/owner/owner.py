@@ -351,7 +351,9 @@ class Owner(commands.Cog):
         ]
 
         if len(pages) == 1:
-            await message.reply(content=pages[0], allowed_mentions=discord.AllowedMentions.none())
+            await message.reply(
+                content=pages[0], allowed_mentions=discord.AllowedMentions.none()
+            )
         else:
             await PaginatorView(interaction, pages).start()
 
