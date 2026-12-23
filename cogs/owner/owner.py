@@ -346,10 +346,7 @@ class Owner(commands.Cog):
         if not output:
             return
 
-        pages = [
-            f"```py\n{page}\n```"
-            for page in pagify(output, page_length=1900)
-        ]
+        pages = [f"```py\n{page}\n```" for page in pagify(output, page_length=1900)]
 
         if len(pages) == 1:
             await message.reply(
