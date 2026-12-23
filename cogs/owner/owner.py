@@ -1,5 +1,5 @@
-import asyncio
 import ast
+import asyncio
 import logging
 import re
 import traceback
@@ -283,9 +283,7 @@ class Owner(commands.Cog):
                 timeout=120,
             )
         except asyncio.TimeoutError:
-            await m.edit(
-                content="You took too long to respond."
-            )
+            await m.edit(content="You took too long to respond.")
             await m.delete(delay=5.0)
             return
 
