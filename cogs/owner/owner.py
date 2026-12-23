@@ -282,6 +282,7 @@ class Owner(commands.Cog):
                 ),
                 timeout=120,
             )
+            await m.delete()
         except asyncio.TimeoutError:
             await m.edit(content="You took too long to respond.")
             await m.delete(delay=5.0)
@@ -350,7 +351,7 @@ class Owner(commands.Cog):
         ]
 
         if len(pages) == 1:
-            await interaction.response_or_followup(content=pages[0])
+            await message.reply(content=pages[0], allowed_mentions=discord.AllowedMentions.none())
         else:
             await PaginatorView(interaction, pages).start()
 
