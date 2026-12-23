@@ -78,7 +78,7 @@ class LevelingDataBase(DataManager):
 
     async def get_guild_data(
         self, guild_id: int
-    ) -> Dict[str, Union[Dict[str, int], int, float, None]]:
+    ) -> Dict[str, Union[Dict[str, int, float], int, float, None]]:
         if result := await self.execute(
             "SELECT * FROM guilds WHERE guild_id = ?",
             (guild_id,),

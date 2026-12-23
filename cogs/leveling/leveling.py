@@ -170,30 +170,77 @@ class Leveling(commands.Cog):
             if role_id in desired_role_ids
         ]
 
+    async def update_member_exp(
+        self, message: discord.Message, guild_data: dict
+    ) -> None:
+        member_data = await self.db.get_member_data(message.guild.id, message.author.id)
+        base_exp = random.randint(guild_data["min_exp"], guild_data["max_exp"])
+        multiplier = guild_data["exp_multiplier"]
+
+        if str(message.channel.id) in guild_data["channel_multipliers"]:
+            multiplier *= guild_data["channel_multipliers"][str(message.channel.id)]
+
+        if isinstance(message.author, discord.Member):
+            role_mults = guild_data["role_multipliers"]
+            for r in message.author.roles:
+                if str(r.id) in role_mults:
+                    multiplier *= role_mults[str(r.id)]
+
+        gained = int(base_exp * multiplier)
+        now_exp = member_data["exp"] + max(1, gained)
+        old_level = member_data["level"]
+        now_level = old_level
+
+        threshold = self.threshold_for_level(
+            now_level,
+            guild_data["level_threshold"],
+            guild_data["threshold_multiplier"],
+        )
+
+        while now_exp >= threshold:
+            now_exp -= threshold
+            now_level = now_level + 1
+            threshold = self.threshold_for_level(
+                now_level,
+                guild_data["level_threshold"],
+                guild_data["threshold_multiplier"],
+            )
+
+        await self.db.execute(
+            """
+            INSERT INTO members (guild_id, member_id, exp, level)
+            VALUES (?, ?, ?, ?)
+            ON CONFLICT (guild_id, member_id)
+            DO UPDATE SET exp = excluded.exp, level = excluded.level
+            """,
+            (message.guild.id, message.author.id, now_exp, now_level),
+        )
+
+        if now_level > old_level:
+            roles = []
+            if isinstance(message.author, discord.Member):
+                roles = await self.update_member_roles(
+                    message.guild, message.author, now_level
+                )
+            await self.announce_levelup(message, old_level, now_level, roles)
+
     @commands.Cog.listener("on_message")
-    async def get_exp(self, message: discord.Message) -> None:
+    async def get_exp_from_message(self, message: discord.Message) -> None:
         if message.author.bot or message.guild is None:
             return
 
-        member_id = message.author.id
-        guild_id = message.guild.id
-
-        guild_data = await self.db.get_guild_data(guild_id)
+        guild_data = await self.db.get_guild_data(message.guild.id)
         if guild_data["enabled"] == 0:
             return
 
         if message.channel.id in guild_data["ignored_channels"]:
             return
-
-        if isinstance(message.author, discord.Member):
-            if any(
-                role.id in guild_data["ignored_roles"] for role in message.author.roles
-            ):
-                return
+        if any(role.id in guild_data["ignored_roles"] for role in message.author.roles):
+            return
 
         if (
             not self.cooldowns.setdefault(
-                guild_id,
+                message.guild.id,
                 commands.CooldownMapping.from_cooldown(
                     guild_data["rate"],
                     guild_data["cooldown"],
@@ -203,56 +250,7 @@ class Leveling(commands.Cog):
             .get_bucket(message)
             .update_rate_limit()
         ):
-            member_data = await self.db.get_member_data(guild_id, member_id)
-            base_exp = random.randint(guild_data["min_exp"], guild_data["max_exp"])
-            multiplier = guild_data["exp_multiplier"]
-
-            if str(message.channel.id) in guild_data["channel_multipliers"]:
-                multiplier *= guild_data["channel_multipliers"][str(message.channel.id)]
-
-            if isinstance(message.author, discord.Member):
-                role_mults = guild_data["role_multipliers"]
-                for r in message.author.roles:
-                    if str(r.id) in role_mults:
-                        multiplier *= role_mults[str(r.id)]
-
-            gained = int(base_exp * multiplier)
-            now_exp = member_data["exp"] + max(1, gained)
-            old_level = member_data["level"]
-            now_level = old_level
-
-            threshold = self.threshold_for_level(
-                now_level,
-                guild_data["level_threshold"],
-                guild_data["threshold_multiplier"],
-            )
-
-            while now_exp >= threshold:
-                now_exp -= threshold
-                now_level = now_level + 1
-                threshold = self.threshold_for_level(
-                    now_level,
-                    guild_data["level_threshold"],
-                    guild_data["threshold_multiplier"],
-                )
-
-            await self.db.execute(
-                """
-                INSERT INTO members (guild_id, member_id, exp, level)
-                VALUES (?, ?, ?, ?)
-                ON CONFLICT (guild_id, member_id)
-                DO UPDATE SET exp = excluded.exp, level = excluded.level
-                """,
-                (guild_id, member_id, now_exp, now_level),
-            )
-
-            if now_level > old_level:
-                roles = []
-                if isinstance(message.author, discord.Member):
-                    roles = await self.update_member_roles(
-                        message.guild, message.author, now_level
-                    )
-                await self.announce_levelup(message, old_level, now_level, roles)
+            await self.update_member_exp(message, guild_data)
 
     @app_commands.command(
         name="rank", description="Check your or other member level and experience."
