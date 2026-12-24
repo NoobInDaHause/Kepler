@@ -54,6 +54,17 @@ OWNER_COMMANDS = (
         "Evaluates Python code in the bot process.",
     ),
     OwnerCommand(
+        "pip",
+        "Installs a Python package into the bot's environment.",
+        (
+            CommandArgument(
+                "Package",
+                "Package name or version, e.g. discord.py==2.5.2",
+                True,
+            ),
+        ),
+    ),
+    OwnerCommand(
         "botcolour",
         "Changes the bot's embed colour. Leave blank to reset to the default.",
         (CommandArgument("Hex colour (optional)", "For example: #276a8a"),),
@@ -338,6 +349,10 @@ class OwnerView(discord.ui.View):
 
             if name == "eval":
                 await self.cog.evaluate(interaction)
+                return
+
+            if name == "pip":
+                await self.cog.install_package(interaction, arguments[0])
                 return
 
             if name == "botcolour":

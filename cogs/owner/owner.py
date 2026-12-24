@@ -2,6 +2,7 @@ import ast
 import asyncio
 import logging
 import re
+import sys
 import traceback
 from contextlib import redirect_stdout
 from datetime import datetime, timezone
@@ -54,10 +55,12 @@ class Owner(commands.Cog):
         try:
             existing_cogs = dict(self.bot.cogs)
             if action == "load":
+                await self.bot.ensure_cog_requirements(cog_name)
                 await self.bot.load_extension(extension)
             elif action == "unload":
                 await self.bot.unload_extension(extension)
             else:
+                await self.bot.ensure_cog_requirements(cog_name)
                 await self.bot.reload_extension(extension)
 
             if action != "unload":
@@ -87,6 +90,8 @@ class Owner(commands.Cog):
         except commands.ExtensionNotLoaded:
             return False, "not loaded"
         except commands.ExtensionFailed as error:
+            return False, str(error)
+        except (OSError, RuntimeError, ValueError) as error:
             return False, str(error)
 
         return True, ""
@@ -531,6 +536,61 @@ class Owner(commands.Cog):
             return
 
         await interaction.response_or_followup(content=response)
+
+    async def install_package(
+        self, interaction: KeplerInteraction, package: str
+    ) -> None:
+        package = package.strip()
+        if not package or package.startswith("-"):
+            return await interaction.response_or_followup(
+                content="Provide a package name or package specifier, such as `discord.py` or `discord.py==2.5.2`."
+            )
+
+        try:
+            process = await asyncio.create_subprocess_exec(
+                sys.executable,
+                "-m",
+                "pip",
+                "install",
+                package,
+                stdout=asyncio.subprocess.PIPE,
+                stderr=asyncio.subprocess.STDOUT,
+            )
+        except OSError as error:
+            self.log.exception("Failed to start pip for package %s", package)
+            return await interaction.response_or_followup(
+                content=f"Could not start pip: {error}"
+            )
+
+        try:
+            output_bytes, _ = await asyncio.wait_for(
+                process.communicate(), timeout=300
+            )
+        except asyncio.TimeoutError:
+            process.kill()
+            await process.communicate()
+            return await interaction.response_or_followup(
+                content=f"Timed out installing `{package}` after 5 minutes."
+            )
+
+        output = output_bytes.decode("utf-8", errors="replace").strip()
+        if process.returncode == 0:
+            heading = f"Installed `{package}`. Restart the bot if it was already running."
+        else:
+            heading = (
+                f"Could not install `{package}` (pip exited with code "
+                f"{process.returncode})."
+            )
+
+        pages = [
+            f"```text\n{page}\n```"
+            for page in pagify(output, page_length=1800)
+        ] if output else []
+        pages.insert(0, heading)
+        if len(pages) == 1:
+            await interaction.response_or_followup(content=pages[0])
+        else:
+            await PaginatorView(interaction, pages).start()
 
     async def amarilevel(self, interaction: KeplerInteraction) -> None:
         await interaction.response.defer(thinking=True)

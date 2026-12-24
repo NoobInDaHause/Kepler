@@ -1,6 +1,10 @@
+import asyncio
 import contextlib
+import importlib
 import logging
+import sys
 from datetime import datetime, timezone
+from importlib.metadata import PackageNotFoundError, distribution
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Union, cast
 
@@ -9,6 +13,7 @@ import discord
 import orjson
 from discord import app_commands
 from discord.ext import commands
+from packaging.requirements import InvalidRequirement, Requirement
 from packaging.version import Version
 
 from .api_manager import ApiManager
@@ -159,10 +164,16 @@ class Kepler(commands.AutoShardedBot):
             if folder_name.casefold() in unloaded_cogs:
                 continue
             try:
+                await self.ensure_cog_requirements(folder_name)
                 await self.load_extension(f"cogs.{folder_name}")
-            except commands.ExtensionFailed as e:
+            except (
+                commands.ExtensionFailed,
+                OSError,
+                RuntimeError,
+                ValueError,
+            ) as e:
                 self.log.exception(
-                    "Error loading cog: %s",
+                    "Error preparing or loading cog: %s",
                     folder_name,
                     exc_info=(type(e), e, e.__traceback__),
                 )
@@ -189,6 +200,79 @@ class Kepler(commands.AutoShardedBot):
                 "s" if len(self.unloaded_cogs) > 1 else "",
                 discord.utils._human_join(self.unloaded_cogs, final="and"),
             )
+
+    async def ensure_cog_requirements(self, cog_name: str) -> None:
+        info_path = Path(__file__).parents[1] / "cogs" / cog_name / "info.json"
+        if not info_path.is_file():
+            return
+
+        info = orjson.loads(info_path.read_bytes())
+        if not isinstance(info, dict):
+            raise ValueError(f"Invalid requirements metadata in {info_path}.")
+
+        requirements = info.get("requirements", [])
+        if not isinstance(requirements, list) or any(
+            not isinstance(requirement, str) for requirement in requirements
+        ):
+            raise ValueError(f"Invalid requirements metadata in {info_path}.")
+
+        missing = []
+        for requirement_text in requirements:
+            try:
+                requirement = Requirement(requirement_text)
+            except InvalidRequirement as error:
+                raise ValueError(
+                    f"Invalid requirement {requirement_text!r} in {info_path}."
+                ) from error
+
+            if requirement.marker and not requirement.marker.evaluate():
+                continue
+
+            try:
+                installed = distribution(requirement.name)
+            except PackageNotFoundError:
+                missing.append(requirement_text)
+                continue
+
+            if requirement.specifier and installed.version not in requirement.specifier:
+                missing.append(requirement_text)
+
+        if not missing:
+            return
+
+        self.log.info(
+            "Installing missing requirements for %s: %s",
+            cog_name,
+            ", ".join(missing),
+        )
+        process = await asyncio.create_subprocess_exec(
+            sys.executable,
+            "-m",
+            "pip",
+            "install",
+            *missing,
+            stdout=asyncio.subprocess.PIPE,
+            stderr=asyncio.subprocess.STDOUT,
+        )
+        try:
+            output_bytes, _ = await asyncio.wait_for(
+                process.communicate(), timeout=300
+            )
+        except asyncio.TimeoutError:
+            process.kill()
+            await process.communicate()
+            raise RuntimeError(
+                f"Timed out installing requirements for cog {cog_name}."
+            )
+
+        if process.returncode:
+            output = output_bytes.decode("utf-8", errors="replace").strip()
+            raise RuntimeError(
+                f"Failed to install requirements for cog {cog_name} "
+                f"(pip exited with code {process.returncode}):\n{output}"
+            )
+
+        importlib.invalidate_caches()
 
     async def setup_status(self):
         act, desc = self.bot_status["activity"], self.bot_status["description"]
