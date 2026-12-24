@@ -309,8 +309,6 @@ class Owner(commands.Cog):
         succeeded = "❌"
         try:
             parsed = ast.parse(code, filename="<eval>", mode="exec")
-            if parsed.body and isinstance(parsed.body[-1], ast.Expr):
-                parsed.body[-1] = ast.Return(parsed.body[-1].value)
 
             function = ast.AsyncFunctionDef(
                 name="_evaluate",
@@ -336,11 +334,7 @@ class Owner(commands.Cog):
                 result = await environment["_evaluate"]()
 
             printed = stdout.getvalue().rstrip()
-            returned = (
-                repr(result)
-                if result is not None and not isinstance(result, discord.Message)
-                else ""
-            )
+            returned = repr(result) if result is not None else ""
             output = "\n".join(part for part in (printed, returned) if part)
             succeeded = "✅"
         except Exception:
