@@ -255,15 +255,11 @@ class Kepler(commands.AutoShardedBot):
             stderr=asyncio.subprocess.STDOUT,
         )
         try:
-            output_bytes, _ = await asyncio.wait_for(
-                process.communicate(), timeout=300
-            )
+            output_bytes, _ = await asyncio.wait_for(process.communicate(), timeout=300)
         except asyncio.TimeoutError:
             process.kill()
             await process.communicate()
-            raise RuntimeError(
-                f"Timed out installing requirements for cog {cog_name}."
-            )
+            raise RuntimeError(f"Timed out installing requirements for cog {cog_name}.")
 
         if process.returncode:
             output = output_bytes.decode("utf-8", errors="replace").strip()

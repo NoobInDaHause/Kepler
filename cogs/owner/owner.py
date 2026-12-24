@@ -563,9 +563,7 @@ class Owner(commands.Cog):
             )
 
         try:
-            output_bytes, _ = await asyncio.wait_for(
-                process.communicate(), timeout=300
-            )
+            output_bytes, _ = await asyncio.wait_for(process.communicate(), timeout=300)
         except asyncio.TimeoutError:
             process.kill()
             await process.communicate()
@@ -575,17 +573,20 @@ class Owner(commands.Cog):
 
         output = output_bytes.decode("utf-8", errors="replace").strip()
         if process.returncode == 0:
-            heading = f"Installed `{package}`. Restart the bot if it was already running."
+            heading = (
+                f"Installed `{package}`. Restart the bot if it was already running."
+            )
         else:
             heading = (
                 f"Could not install `{package}` (pip exited with code "
                 f"{process.returncode})."
             )
 
-        pages = [
-            f"```text\n{page}\n```"
-            for page in pagify(output, page_length=1800)
-        ] if output else []
+        pages = (
+            [f"```text\n{page}\n```" for page in pagify(output, page_length=1800)]
+            if output
+            else []
+        )
         pages.insert(0, heading)
         if len(pages) == 1:
             await interaction.response_or_followup(content=pages[0])
