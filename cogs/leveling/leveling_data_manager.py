@@ -55,7 +55,7 @@ class LevelingDataBase(DataManager):
 
     async def get_guild_data(
         self, guild_id: int
-    ) -> Dict[str, Union[Dict[str, int, float], int, float, None]]:
+    ) -> Dict[str, Union[Dict[str, Union[int, float]], int, float, None]]:
         if result := await self.execute(
             """
             SELECT guild_id, enabled, min_exp, max_exp, rate, cooldown,
