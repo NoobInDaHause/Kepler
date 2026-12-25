@@ -20,6 +20,7 @@ class GuildToolsDB(DataManager):
                 verification_message_content TEXT,
                 verification_embeds TEXT DEFAULT '{}',
                 joindm_message TEXT,
+                joindm_embeds TEXT DEFAULT '{}',
                 joindm_enabled INTEGER DEFAULT 0
             );
             """)
@@ -27,6 +28,7 @@ class GuildToolsDB(DataManager):
         mapping = {
             "joindm_message": "TEXT",
             "joindm_enabled": "INTEGER DEFAULT 0",
+            "joindm_embeds": "TEXT DEFAULT '{}'",
             "verification_message_content": "TEXT",
             "verification_embeds": "TEXT DEFAULT '{}'",
         }
@@ -63,16 +65,17 @@ class GuildToolsDB(DataManager):
 
     async def get_joindm_settings(self, guild_id: int) -> Dict[str, int]:
         if result := await self.execute(
-            "SELECT joindm_message, joindm_enabled FROM guilds WHERE guild_id = ?",
+            """
+            SELECT joindm_message, joindm_enabled, joindm_embeds
+            FROM guilds WHERE guild_id = ?""",
             (guild_id,),
             select=True,
         ):
+            embed_payload: dict = orjson.loads(result[2])
             return {
                 "joindm_message": result[0],
                 "joindm_enabled": bool(result[1]),
+                "joindm_embeds": embed_payload.get("embeds", []),
             }
 
-        return {
-            "joindm_message": None,
-            "joindm_enabled": False,
-        }
+        return {"joindm_message": None, "joindm_enabled": False, "joindm_embeds": []}

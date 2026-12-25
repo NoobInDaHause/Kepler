@@ -41,9 +41,10 @@ class GuildTools(commands.GroupCog, group_name="guildtools"):
 
         joindm_settings = await self.db.get_joindm_settings(member.guild.id)
 
-        if not joindm_settings.get("joindm_enabled") or not joindm_settings.get(
-            "joindm_message"
-        ):
+        msg = joindm_settings.get("joindm_message")
+        embeds = joindm_settings.get("joindm_embeds")
+
+        if not joindm_settings.get("joindm_enabled") or not any([msg, embeds]):
             return
 
         view = discord.ui.View().add_item(
@@ -53,7 +54,11 @@ class GuildTools(commands.GroupCog, group_name="guildtools"):
         )
 
         with contextlib.suppress(discord.errors.Forbidden):
-            await member.send(content=joindm_settings.get("joindm_message"), view=view)
+            await member.send(
+                content=msg,
+                embeds=[discord.Embed.from_dict(data) for data in embeds],
+                view=view,
+            )
 
         view.stop()
 

@@ -551,7 +551,9 @@ class JoinDMView(discord.ui.View):
         self.stop()
         await self.on_timeout()
 
-    @discord.ui.button(label="Join DM Message", style=discord.ButtonStyle.primary)
+    @discord.ui.button(
+        label="Join DM Message Content", style=discord.ButtonStyle.primary
+    )
     async def joindm_message_button(
         self, interaction: KeplerInteraction, _button: discord.ui.Button[Self]
     ) -> None:
@@ -585,6 +587,81 @@ class JoinDMView(discord.ui.View):
             await msg.edit(content="You took too long to respond.")
             await msg.delete(delay=5.0)
 
+    @discord.ui.button(label="Join DM Embeds", style=discord.ButtonStyle.primary)
+    async def joindm_embeds(
+        self, interaction: KeplerInteraction, _button: discord.ui.Button[Self]
+    ) -> None:
+        prompt = await interaction.response_or_followup(
+            content="Build an embed here <https://guildbase.gg/tools/discord-embed-creator> and copy the json string "
+            "then send it here. (pass `none` to remove it)"
+        )
+
+        try:
+            answer = await interaction.client.wait_for(
+                "message",
+                check=lambda message: message.author.id == interaction.user.id
+                and message.channel.id == interaction.channel.id,
+                timeout=120.0,
+            )
+        except asyncio.TimeoutError:
+            await prompt.edit(content="You took too long to respond.")
+            await prompt.delete(delay=5.0)
+            return
+
+        if answer.content.strip().lower() == "none":
+            embed_data = "{}"
+        else:
+            try:
+                payload = orjson.loads(answer.content)
+            except orjson.JSONDecodeError:
+                await prompt.edit(
+                    content="That is not valid JSON. Please try again with the embed creator's JSON."
+                )
+                await prompt.delete(delay=5.0)
+                await answer.delete()
+                return
+
+            embeds = payload.get("embeds") if isinstance(payload, dict) else None
+            if (
+                not isinstance(embeds, list)
+                or not embeds
+                or len(embeds) > 10
+                or any(not isinstance(embed, dict) for embed in embeds)
+            ):
+                await prompt.edit(
+                    content="The JSON must contain an `embeds` list with between 1 and 10 embed objects."
+                )
+                await prompt.delete(delay=5.0)
+                await answer.delete()
+                return
+
+            try:
+                for embed in embeds:
+                    discord.Embed.from_dict(embed)
+            except (KeyError, TypeError, ValueError):
+                await prompt.edit(
+                    content="One or more embeds in that JSON are invalid. Please check the embed creator output and try again."
+                )
+                await prompt.delete(delay=5.0)
+                await answer.delete()
+                return
+
+            embed_data = orjson.dumps({"embeds": embeds}).decode()
+
+        await self.cog.db.execute(
+            """
+            INSERT INTO guilds (guild_id, joindm_embeds)
+            VALUES (?, ?)
+            ON CONFLICT(guild_id) DO UPDATE SET
+                join_embeds = excluded.join_embeds
+            """,
+            (interaction.guild.id, embed_data),
+        )
+
+        await prompt.delete()
+        await answer.delete()
+        await interaction.message.edit(embed=await self.get_embed(), view=self)
+
     @discord.ui.button(label="dummy")
     async def joindm_enable_button(
         self, interaction: KeplerInteraction, button: discord.ui.Button[Self]
@@ -608,6 +685,42 @@ class JoinDMView(discord.ui.View):
             discord.ButtonStyle.danger if to_set else discord.ButtonStyle.success
         )
         await interaction.response.edit_message(embed=await self.get_embed(), view=self)
+
+    @discord.ui.button(label="Test DM Message", style=discord.ButtonStyle.success)
+    async def test_dm_button(
+        self, interaction: KeplerInteraction, _button: discord.ui.Button[Self]
+    ) -> None:
+        await interaction.response.defer()
+        joindm_settings = await self.cog.db.get_joindm_settings(interaction.guild.id)
+
+        msg = joindm_settings.get("joindm_message")
+        embeds = joindm_settings.get("joindm_embeds")
+
+        if not joindm_settings.get("joindm_enabled") or not any([msg, embeds]):
+            return await interaction.response_or_followup(
+                content="You need to set a message or embeds to test it.",
+                ephemeral=True
+            )
+
+        view = discord.ui.View().add_item(
+            discord.ui.Button(
+                label=f"Sent from: {interaction.guild} ({interaction.guild.id})", disabled=True
+            )
+        )
+
+        try:
+            await interaction.user.send(
+                content=msg,
+                embeds=[discord.Embed.from_dict(data) for data in embeds],
+                view=view,
+            )
+        except discord.errors.Forbidden:
+            await interaction.response_or_followup(
+                content="You need to enable your DM's for me to test it.",
+                ephemeral=True,
+            )
+
+        view.stop()
 
     async def interaction_check(self, interaction: KeplerInteraction) -> bool:
         if not self.interaction.user or not interaction.user:
