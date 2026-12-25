@@ -716,12 +716,13 @@ class JoinDMView(discord.ui.View):
         if not joindm_settings.get("joindm_enabled") or not any([msg, embed_list]):
             return await interaction.response_or_followup(
                 content="You need to set a message or embeds to test it.",
-                ephemeral=True
+                ephemeral=True,
             )
 
         view = discord.ui.View().add_item(
             discord.ui.Button(
-                label=f"Sent from: {interaction.guild} ({interaction.guild.id})", disabled=True
+                label=f"Sent from: {interaction.guild} ({interaction.guild.id})",
+                disabled=True,
             )
         )
 
