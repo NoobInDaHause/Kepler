@@ -1,12 +1,15 @@
 import contextlib
 import logging
+from typing import Optional
 
 import discord
 from discord import app_commands
 from discord.ext import commands
+import orjson
 
 from keplerbot import Kepler, KeplerInteraction
 from utilities.checks import bot_has_permissions, has_permissions
+from utilities.formatting import dict_no_keyerror
 
 from .guildtools_data_manager import GuildToolsDB
 from .views import JoinDMView, VerificationMessageView, VerificationView
@@ -34,6 +37,43 @@ class GuildTools(commands.GroupCog, group_name="guildtools"):
         self.view.stop()
         self.bot.remove_eval_env_values("guildtools")
 
+    @staticmethod
+    def parse_embeds(raw_payload: Optional[str], guild: discord.Guild) -> list[dict]:
+        if not raw_payload:
+            return []
+
+        try:
+            formatted = raw_payload.format_map(
+                dict_no_keyerror(
+                    {
+                        "guild_name": guild.name,
+                        "guild_icon_url": guild.icon.url if guild.icon else "",
+                        "guild_banner_url": guild.banner.url if guild.banner else "",
+                    }
+                )
+            )
+            payload = orjson.loads(formatted)
+        except (orjson.JSONDecodeError, AttributeError, KeyError, ValueError):
+            return []
+
+        if not isinstance(payload, dict):
+            return []
+
+        embeds = payload.get("embeds")
+        if not isinstance(embeds, list):
+            return []
+
+        valid_embeds: list[dict] = []
+        for embed in embeds:
+            if not isinstance(embed, dict):
+                continue
+            try:
+                discord.Embed.from_dict(embed)
+            except (KeyError, TypeError, ValueError):
+                continue
+            valid_embeds.append(embed)
+        return valid_embeds
+
     @commands.Cog.listener("on_member_join")
     async def dm_on_join(self, member: discord.Member) -> None:
         if member.bot or not member.guild:
@@ -43,8 +83,9 @@ class GuildTools(commands.GroupCog, group_name="guildtools"):
 
         msg = joindm_settings.get("joindm_message")
         embeds = joindm_settings.get("joindm_embeds")
+        embed_list = self.parse_embeds(embeds, member.guild)
 
-        if not joindm_settings.get("joindm_enabled") or not any([msg, embeds]):
+        if not joindm_settings.get("joindm_enabled") or not any([msg, embed_list]):
             return
 
         view = discord.ui.View().add_item(
@@ -56,7 +97,10 @@ class GuildTools(commands.GroupCog, group_name="guildtools"):
         with contextlib.suppress(discord.errors.Forbidden):
             await member.send(
                 content=msg,
-                embeds=[discord.Embed.from_dict(data) for data in embeds],
+                embeds=[
+                    discord.Embed.from_dict(data)
+                    for data in embed_list
+                ],
                 view=view,
             )
 

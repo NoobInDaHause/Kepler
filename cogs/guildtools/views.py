@@ -29,6 +29,13 @@ class VerificationView(discord.ui.View):
             self.interaction.guild.id
         )
 
+        embed_count = len(
+            self.cog.parse_embeds(
+                verification_settings.get("verification_embeds"),
+                self.interaction.guild,
+            )
+        )
+
         if vc := verification_settings.get("verification_channel"):
             if c := self.interaction.guild.get_channel(vc):
                 vchan = c.mention
@@ -64,7 +71,7 @@ class VerificationView(discord.ui.View):
             )
             .add_field(
                 name="Verification Embeds",
-                value=len(verification_settings.get("verification_embeds")),
+                value=embed_count,
             )
         )
 
@@ -321,8 +328,9 @@ class VerificationView(discord.ui.View):
         r = verification_settings.get("verification_role")
         msg = verification_settings.get("verification_message_content")
         embeds = verification_settings.get("verification_embeds")
+        embed_list = self.cog.parse_embeds(embeds, interaction.guild)
 
-        if not r and not any([msg, embeds]):
+        if not r and not any([msg, embed_list]):
             return await interaction.response_or_followup(
                 content="Please setup a verification role and a verification message content or embed first.",
                 ephemeral=True,
@@ -351,7 +359,10 @@ class VerificationView(discord.ui.View):
 
         await interaction.response_or_followup(
             content=msg,
-            embeds=[discord.Embed.from_dict(data) for data in embeds],
+            embeds=[
+                discord.Embed.from_dict(data)
+                for data in embed_list
+            ],
             ephemeral=True,
             view=view,
         )
@@ -395,12 +406,17 @@ class VerificationView(discord.ui.View):
                 ephemeral=True,
             )
 
+        embed_list = self.cog.parse_embeds(
+            verification_settings.get("verification_embeds"),
+            interaction.guild,
+        )
+
         try:
             await channel.send(
                 content=verification_settings.get("verification_message_content"),
                 embeds=[
                     discord.Embed.from_dict(data)
-                    for data in verification_settings.get("verification_embeds")
+                    for data in embed_list
                 ],
                 view=self.cog.view,
             )
@@ -653,7 +669,7 @@ class JoinDMView(discord.ui.View):
             INSERT INTO guilds (guild_id, joindm_embeds)
             VALUES (?, ?)
             ON CONFLICT(guild_id) DO UPDATE SET
-                join_embeds = excluded.join_embeds
+                joindm_embeds = excluded.joindm_embeds
             """,
             (interaction.guild.id, embed_data),
         )
@@ -695,8 +711,9 @@ class JoinDMView(discord.ui.View):
 
         msg = joindm_settings.get("joindm_message")
         embeds = joindm_settings.get("joindm_embeds")
+        embed_list = self.cog.parse_embeds(embeds, interaction.guild)
 
-        if not joindm_settings.get("joindm_enabled") or not any([msg, embeds]):
+        if not joindm_settings.get("joindm_enabled") or not any([msg, embed_list]):
             return await interaction.response_or_followup(
                 content="You need to set a message or embeds to test it.",
                 ephemeral=True
@@ -711,12 +728,25 @@ class JoinDMView(discord.ui.View):
         try:
             await interaction.user.send(
                 content=msg,
-                embeds=[discord.Embed.from_dict(data) for data in embeds],
+                embeds=[
+                    discord.Embed.from_dict(data)
+                    for data in embed_list
+                ],
                 view=view,
             )
         except discord.errors.Forbidden:
             await interaction.response_or_followup(
                 content="You need to enable your DM's for me to test it.",
+                ephemeral=True,
+            )
+        except discord.errors.HTTPException:
+            await interaction.response_or_followup(
+                content="I couldn't send the test DM. Please try again.",
+                ephemeral=True,
+            )
+        else:
+            await interaction.response_or_followup(
+                content="Test DM sent.",
                 ephemeral=True,
             )
 

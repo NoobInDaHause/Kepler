@@ -1,6 +1,4 @@
-from typing import Dict, List, Union
-
-import orjson
+from typing import Dict, Union
 
 from utilities.data_manager import DataManager
 
@@ -37,7 +35,7 @@ class GuildToolsDB(DataManager):
 
     async def get_verification_settings(
         self, guild_id: int
-    ) -> Dict[str, Union[int, str, List[dict]]]:
+    ) -> Dict[str, Union[int, str, None]]:
         if result := await self.execute(
             """
             SELECT verification_channel, verification_role,
@@ -48,22 +46,23 @@ class GuildToolsDB(DataManager):
             (guild_id,),
             select=True,
         ):
-            embed_payload: dict = orjson.loads(result[3])
             return {
                 "verification_channel": result[0],
                 "verification_role": result[1],
                 "verification_message_content": result[2],
-                "verification_embeds": embed_payload.get("embeds", []),
+                "verification_embeds": result[3],
             }
 
         return {
             "verification_channel": None,
             "verification_role": None,
             "verification_message_content": None,
-            "verification_embeds": [],
+            "verification_embeds": None,
         }
 
-    async def get_joindm_settings(self, guild_id: int) -> Dict[str, int]:
+    async def get_joindm_settings(
+        self, guild_id: int
+    ) -> Dict[str, Union[int, str, bool, None]]:
         if result := await self.execute(
             """
             SELECT joindm_message, joindm_enabled, joindm_embeds
@@ -71,11 +70,10 @@ class GuildToolsDB(DataManager):
             (guild_id,),
             select=True,
         ):
-            embed_payload: dict = orjson.loads(result[2])
             return {
                 "joindm_message": result[0],
                 "joindm_enabled": bool(result[1]),
-                "joindm_embeds": embed_payload.get("embeds", []),
+                "joindm_embeds": result[2],
             }
 
-        return {"joindm_message": None, "joindm_enabled": False, "joindm_embeds": []}
+        return {"joindm_message": None, "joindm_enabled": False, "joindm_embeds": "{}"}
