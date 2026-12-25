@@ -359,10 +359,7 @@ class VerificationView(discord.ui.View):
 
         await interaction.response_or_followup(
             content=msg,
-            embeds=[
-                discord.Embed.from_dict(data)
-                for data in embed_list
-            ],
+            embeds=[discord.Embed.from_dict(data) for data in embed_list],
             ephemeral=True,
             view=view,
         )
@@ -414,10 +411,7 @@ class VerificationView(discord.ui.View):
         try:
             await channel.send(
                 content=verification_settings.get("verification_message_content"),
-                embeds=[
-                    discord.Embed.from_dict(data)
-                    for data in embed_list
-                ],
+                embeds=[discord.Embed.from_dict(data) for data in embed_list],
                 view=self.cog.view,
             )
         except discord.errors.Forbidden:
@@ -729,10 +723,7 @@ class JoinDMView(discord.ui.View):
         try:
             await interaction.user.send(
                 content=msg,
-                embeds=[
-                    discord.Embed.from_dict(data)
-                    for data in embed_list
-                ],
+                embeds=[discord.Embed.from_dict(data) for data in embed_list],
                 view=view,
             )
         except discord.errors.Forbidden:

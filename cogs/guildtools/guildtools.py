@@ -3,9 +3,9 @@ import logging
 from typing import Optional
 
 import discord
+import orjson
 from discord import app_commands
 from discord.ext import commands
-import orjson
 
 from keplerbot import Kepler, KeplerInteraction
 from utilities.checks import bot_has_permissions, has_permissions
@@ -97,10 +97,7 @@ class GuildTools(commands.GroupCog, group_name="guildtools"):
         with contextlib.suppress(discord.errors.Forbidden):
             await member.send(
                 content=msg,
-                embeds=[
-                    discord.Embed.from_dict(data)
-                    for data in embed_list
-                ],
+                embeds=[discord.Embed.from_dict(data) for data in embed_list],
                 view=view,
             )
 
