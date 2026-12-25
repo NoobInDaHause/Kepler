@@ -41,46 +41,31 @@ class LevelingDataBase(DataManager):
             );
             """)
 
-        existing_guilds = await self.check_if_column_exists(
-            "guilds",
-            "level_roles",
-            "accumulate_level_roles",
-            "ignored_channels",
-            "ignored_roles",
-            "exp_multiplier",
-            "channel_multipliers",
-            "role_multipliers",
-        )
+        mapping = {
+            "level_roles": "TEXT NOT NULL DEFAULT '{}'",
+            "accumulate_level_roles": "INTEGER NOT NULL DEFAULT 0",
+            "ignored_channels": "TEXT NOT NULL DEFAULT '[]'",
+            "ignored_roles": "TEXT NOT NULL DEFAULT '[]'",
+            "exp_multiplier": "FLOAT NOT NULL DEFAULT 1.0",
+            "channel_multipliers": "TEXT NOT NULL DEFAULT '{}'",
+            "role_multipliers": "TEXT NOT NULL DEFAULT '{}'",
+        }
 
-        to_execute = []
-
-        if not existing_guilds["level_roles"]:
-            to_execute.append("ADD COLUMN level_roles TEXT NOT NULL DEFAULT '{}'")
-        if not existing_guilds["accumulate_level_roles"]:
-            to_execute.append(
-                "ADD COLUMN accumulate_level_roles INTEGER NOT NULL DEFAULT 0"
-            )
-        if not existing_guilds["ignored_channels"]:
-            to_execute.append("ADD COLUMN ignored_channels TEXT NOT NULL DEFAULT '[]'")
-        if not existing_guilds["ignored_roles"]:
-            to_execute.append("ADD COLUMN ignored_roles TEXT NOT NULL DEFAULT '[]'")
-        if not existing_guilds["exp_multiplier"]:
-            to_execute.append("ADD COLUMN exp_multiplier FLOAT NOT NULL DEFAULT 1.0")
-        if not existing_guilds["channel_multipliers"]:
-            to_execute.append(
-                "ADD COLUMN channel_multipliers TEXT NOT NULL DEFAULT '{}'"
-            )
-        if not existing_guilds["role_multipliers"]:
-            to_execute.append("ADD COLUMN role_multipliers TEXT NOT NULL DEFAULT '{}'")
-
-        for alter_statement in to_execute:
-            await self.execute(f"ALTER TABLE guilds {alter_statement}")
+        await self.alter_table("guilds", mapping)
 
     async def get_guild_data(
         self, guild_id: int
     ) -> Dict[str, Union[Dict[str, int, float], int, float, None]]:
         if result := await self.execute(
-            "SELECT * FROM guilds WHERE guild_id = ?",
+            """
+            SELECT guild_id, enabled, min_exp, max_exp, rate, cooldown,
+                   threshold_multiplier, level_threshold, levelup_channel,
+                   level_roles, accumulate_level_roles, ignored_channels,
+                   ignored_roles, exp_multiplier, channel_multipliers,
+                   role_multipliers
+            FROM guilds
+            WHERE guild_id = ?
+            """,
             (guild_id,),
             select=True,
         ):

@@ -5,6 +5,7 @@ import contextlib
 from typing import TYPE_CHECKING, List, Optional, Self, Union
 
 import discord
+import orjson
 
 from keplerbot import KeplerInteraction
 from utilities.exceptions import BadArgument
@@ -47,6 +48,10 @@ class VerificationView(discord.ui.View):
         return (
             discord.Embed(
                 title=f"Verification settings for {self.interaction.guild}",
+                description=(
+                    verification_settings.get("verification_message_content")
+                    or "No verification message content set."
+                ),
                 colour=self.interaction.client.colour,
             )
             .add_field(
@@ -56,6 +61,10 @@ class VerificationView(discord.ui.View):
             .add_field(
                 name="Verification role:",
                 value=vrole,
+            )
+            .add_field(
+                name="Verification Embeds",
+                value=len(verification_settings.get("verification_embeds")),
             )
         )
 
@@ -189,6 +198,164 @@ class VerificationView(discord.ui.View):
             await msg.delete(delay=5.0)
             await rol.delete()
 
+    @discord.ui.button(label="Message Content", style=discord.ButtonStyle.primary)
+    async def message_content_button(
+        self, interaction: KeplerInteraction, _button: discord.ui.Button[Self]
+    ) -> None:
+        msg = await interaction.response_or_followup(
+            content="Send the message content for the Verification Message. (pass `none` to remove it)"
+        )
+
+        try:
+            ans = await interaction.client.wait_for(
+                "message",
+                check=lambda x: x.author.id == interaction.user.id
+                and x.channel.id == interaction.channel.id,
+                timeout=120.0,
+            )
+        except asyncio.TimeoutError:
+            await msg.edit(content="You took too long to respond.")
+            await msg.delete(delay=5.0)
+            return
+
+        await self.cog.db.execute(
+            """
+            INSERT INTO guilds (guild_id, verification_message_content)
+            VALUES (?, ?)
+            ON CONFLICT(guild_id) DO UPDATE SET
+                verification_message_content =
+                    excluded.verification_message_content
+            """,
+            (
+                interaction.guild.id,
+                None if ans.content.lower() == "none" else ans.content,
+            ),
+        )
+
+        await msg.delete()
+        await ans.delete()
+        await interaction.message.edit(embed=await self.get_embed(), view=self)
+
+    @discord.ui.button(label="Verification Embeds", style=discord.ButtonStyle.primary)
+    async def verification_embeds_button(
+        self, interaction: KeplerInteraction, _button: discord.ui.Button[Self]
+    ) -> None:
+        prompt = await interaction.response_or_followup(
+            content="Build an embed here <https://guildbase.gg/tools/discord-embed-creator> and copy the json string "
+            "then send it here. (pass `none` to remove it)"
+        )
+
+        try:
+            answer = await interaction.client.wait_for(
+                "message",
+                check=lambda message: message.author.id == interaction.user.id
+                and message.channel.id == interaction.channel.id,
+                timeout=120.0,
+            )
+        except asyncio.TimeoutError:
+            await prompt.edit(content="You took too long to respond.")
+            await prompt.delete(delay=5.0)
+            return
+
+        if answer.content.strip().lower() == "none":
+            embed_data = "{}"
+        else:
+            try:
+                payload = orjson.loads(answer.content)
+            except orjson.JSONDecodeError:
+                await prompt.edit(
+                    content="That is not valid JSON. Please try again with the embed creator's JSON."
+                )
+                await prompt.delete(delay=5.0)
+                await answer.delete()
+                return
+
+            embeds = payload.get("embeds") if isinstance(payload, dict) else None
+            if (
+                not isinstance(embeds, list)
+                or not embeds
+                or len(embeds) > 10
+                or any(not isinstance(embed, dict) for embed in embeds)
+            ):
+                await prompt.edit(
+                    content="The JSON must contain an `embeds` list with between 1 and 10 embed objects."
+                )
+                await prompt.delete(delay=5.0)
+                await answer.delete()
+                return
+
+            try:
+                for embed in embeds:
+                    discord.Embed.from_dict(embed)
+            except (KeyError, TypeError, ValueError):
+                await prompt.edit(
+                    content="One or more embeds in that JSON are invalid. Please check the embed creator output and try again."
+                )
+                await prompt.delete(delay=5.0)
+                await answer.delete()
+                return
+
+            embed_data = orjson.dumps({"embeds": embeds}).decode()
+
+        await self.cog.db.execute(
+            """
+            INSERT INTO guilds (guild_id, verification_embeds)
+            VALUES (?, ?)
+            ON CONFLICT(guild_id) DO UPDATE SET
+                verification_embeds = excluded.verification_embeds
+            """,
+            (interaction.guild.id, embed_data),
+        )
+
+        await prompt.delete()
+        await answer.delete()
+        await interaction.message.edit(embed=await self.get_embed(), view=self)
+
+    @discord.ui.button(label="Verification Preview")
+    async def verification_preview_button(
+        self, interaction: KeplerInteraction, _button: discord.ui.Button[Self]
+    ) -> None:
+        verification_settings = await self.cog.db.get_verification_settings(
+            interaction.guild.id
+        )
+        r = verification_settings.get("verification_role")
+        msg = verification_settings.get("verification_message_content")
+        embeds = verification_settings.get("verification_embeds")
+
+        if not r and not any([msg, embeds]):
+            return await interaction.response_or_followup(
+                content="Please setup a verification role and a verification message content or embed first.",
+                ephemeral=True,
+            )
+
+        role = interaction.guild.get_role(r)
+
+        if not role:
+            return await interaction.response_or_followup(
+                content="The set verification role does not seem to exist any more please change it.",
+                ephemeral=True,
+            )
+
+        view = discord.ui.View()
+        button = discord.ui.Button(label="Verify", style=discord.ButtonStyle.success)
+
+        async def callback(i: KeplerInteraction) -> None:
+            await i.response_or_followup(
+                content=f"You're verified! The {role.mention} role has been assigned.\n"
+                f"Welcome to {interaction.guild}!",
+                ephemeral=True,
+            )
+
+        button.callback = callback
+        view.add_item(button)
+
+        await interaction.response_or_followup(
+            content=msg,
+            embeds=[discord.Embed.from_dict(data) for data in embeds],
+            ephemeral=True,
+            view=view,
+        )
+
     @discord.ui.button(
         label="Send Verification Message", style=discord.ButtonStyle.success
     )
@@ -201,7 +368,7 @@ class VerificationView(discord.ui.View):
 
         channel_id = verification_settings.get("verification_channel")
         role_id = verification_settings.get("verification_role")
-        if not channel_id or not role_id:
+        if not channel_id and not role_id:
             return await interaction.response_or_followup(
                 content="You need to set a verification channel and role first.",
                 ephemeral=True,
@@ -228,15 +395,15 @@ class VerificationView(discord.ui.View):
                 ephemeral=True,
             )
 
-        embed = discord.Embed(
-            title="Server Verification",
-            description=(
-                "Click the button below to verify and gain access to the guild."
-            ),
-            colour=interaction.client.colour,
-        )
         try:
-            await channel.send(embed=embed, view=self.cog.view)
+            await channel.send(
+                content=verification_settings.get("verification_message_content"),
+                embeds=[
+                    discord.Embed.from_dict(data)
+                    for data in verification_settings.get("verification_embeds")
+                ],
+                view=self.cog.view,
+            )
         except discord.errors.Forbidden:
             return await interaction.response_or_followup(
                 content="I don't have permission to send messages in the verification channel.",

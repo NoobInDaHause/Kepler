@@ -89,7 +89,7 @@ class DataManager:
     ) -> Dict[str, bool]:
 
         result = await self.execute(
-            f"PRAGMA table_info({table_name})",
+            f'PRAGMA table_info("{table_name.replace(chr(34), chr(34) * 2)}")',
             select=True,
             one_all="all",
         )
@@ -99,3 +99,42 @@ class DataManager:
         return {
             column_name: column_name in existing_columns for column_name in column_names
         }
+
+    async def alter_table(
+        self, table_name: str, column_definitions: Dict[str, str]
+    ) -> None:
+        """Add missing columns to an existing table.
+
+        Parameters
+        ----------
+        table_name : str
+            The name of the table to alter.
+        column_definitions : Dict[str, str]
+            Mapping of column names to SQLite column definitions.
+
+        Examples
+        --------
+        Add a text column and an integer column:
+
+        >>> await data_manager.alter_table(
+        ...     "guilds",
+        ...     {
+        ...         "message": "TEXT",
+        ...         "member_id": "INTEGER NOT NULL",
+        ...     },
+        ... )
+        """
+        existing_columns = await self.check_if_column_exists(
+            table_name, *column_definitions
+        )
+
+        escaped_table_name = table_name.replace('"', '""')
+        for column_name, definition in column_definitions.items():
+            if existing_columns[column_name]:
+                continue
+
+            escaped_column_name = column_name.replace('"', '""')
+            await self.execute(
+                f'ALTER TABLE "{escaped_table_name}" '
+                f'ADD COLUMN "{escaped_column_name}" {definition}'
+            )

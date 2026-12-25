@@ -31,12 +31,12 @@ class MeritsDataBase(DataManager):
         self, guild_id: int
     ) -> Dict[str, Union[int, Dict[str, int], None]]:
         if result := await self.execute(
-            "SELECT * FROM guilds WHERE guild_id = ?",
+            "SELECT merit_roles FROM guilds WHERE guild_id = ?",
             (guild_id,),
             select=True,
         ):
             return {
-                "merit_roles": orjson.loads(result[1]),
+                "merit_roles": orjson.loads(result[0]),
             }
 
         return {
@@ -47,10 +47,10 @@ class MeritsDataBase(DataManager):
         self, guild_id: int, member_id: int
     ) -> Dict[str, Union[int, None]]:
         if result := await self.execute(
-            "SELECT * FROM members WHERE guild_id = ? AND member_id = ?",
+            "SELECT merits FROM members WHERE guild_id = ? AND member_id = ?",
             (guild_id, member_id),
             select=True,
         ):
-            return {"merits": result[2]}
+            return {"merits": result[0]}
 
         return {"merits": 0}

@@ -139,7 +139,11 @@ class ModerationDataBase(DataManager):
 
     async def get_warning(self, guild_id: int, warn_id: int) -> List[tuple]:
         return await self.execute(
-            "SELECT * FROM warnings WHERE guild_id = ? AND warn_id = ?",
+            """
+            SELECT guild_id, warn_id, offender_id, moderator_id, reason
+            FROM warnings
+            WHERE guild_id = ? AND warn_id = ?
+            """,
             (guild_id, warn_id),
             select=True,
             one_all="all",
@@ -154,7 +158,11 @@ class ModerationDataBase(DataManager):
     # reserved
     async def get_all_warnings_from_guild(self, guild_id: int) -> List[tuple]:
         return await self.execute(
-            "SELECT * FROM warnings WHERE guild_id = ?",
+            """
+            SELECT guild_id, warn_id, offender_id, moderator_id, reason
+            FROM warnings
+            WHERE guild_id = ?
+            """,
             (guild_id,),
             select=True,
             one_all="all",
@@ -164,7 +172,11 @@ class ModerationDataBase(DataManager):
         self, guild_id: int, offender_id: int
     ) -> List[tuple]:
         return await self.execute(
-            "SELECT * FROM warnings WHERE guild_id = ? AND offender_id = ?",
+            """
+            SELECT guild_id, warn_id, offender_id, moderator_id, reason
+            FROM warnings
+            WHERE guild_id = ? AND offender_id = ?
+            """,
             (guild_id, offender_id),
             select=True,
             one_all="all",
@@ -174,7 +186,8 @@ class ModerationDataBase(DataManager):
     async def get_all_warnings(self) -> List[tuple]:
         return await self.execute(
             """
-            SELECT * FROM warnings
+            SELECT guild_id, warn_id, offender_id, moderator_id, reason
+            FROM warnings
             ORDER BY guild_id, warn_id
             """,
             select=True,
@@ -279,7 +292,11 @@ class ModerationDataBase(DataManager):
 
     async def get_all_modlogs_from_guild(self, guild_id: int) -> List[tuple]:
         return await self.execute(
-            "SELECT * FROM modlogs WHERE guild_id = ?",
+            """
+            SELECT guild_id, case_id, action, offender_id, moderator_id, reason, until
+            FROM modlogs
+            WHERE guild_id = ?
+            """,
             (guild_id,),
             select=True,
             one_all="all",
@@ -290,18 +307,22 @@ class ModerationDataBase(DataManager):
         self, guild_id: int
     ) -> Dict[str, Union[List[int], str, int]]:
         if result := await self.execute(
-            "SELECT * FROM honeypot_settings WHERE guild_id = ?",
+            """
+            SELECT enabled, channel_ids, action, logchannel_id
+            FROM honeypot_settings
+            WHERE guild_id = ?
+            """,
             (guild_id,),
             select=True,
         ):
             return {
-                "enabled": bool(result[1]),
+                "enabled": bool(result[0]),
                 "channel_ids": [
                     int(chan_id)
-                    for chan_id in (result[2].split(",") if result[2] else [])
+                    for chan_id in (result[1].split(",") if result[1] else [])
                 ],
-                "action": result[3],
-                "logchannel_id": result[4],
+                "action": result[2],
+                "logchannel_id": result[3],
             }
 
         return {
