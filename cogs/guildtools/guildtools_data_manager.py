@@ -51,7 +51,7 @@ class GuildToolsDB(DataManager):
                 "verification_channel": result[0],
                 "verification_role": result[1],
                 "verification_message_content": result[2],
-                "verification_embeds": embed_payload.get("embeds") or [],
+                "verification_embeds": embed_payload.get("embeds", []),
             }
 
         return {
