@@ -256,10 +256,12 @@ class Kepler(commands.AutoShardedBot):
         )
         try:
             output_bytes, _ = await asyncio.wait_for(process.communicate(), timeout=300)
-        except asyncio.TimeoutError:
+        except asyncio.TimeoutError as e:
             process.kill()
             await process.communicate()
-            raise RuntimeError(f"Timed out installing requirements for cog {cog_name}.")
+            raise RuntimeError(
+                f"Timed out installing requirements for cog {cog_name}."
+            ) from e
 
         if process.returncode:
             output = output_bytes.decode("utf-8", errors="replace").strip()
@@ -435,6 +437,15 @@ class Kepler(commands.AutoShardedBot):
             history_path = logs_path / "log_history"
             history_path.mkdir(parents=True, exist_ok=True)
             self.log.info("Successfully logged the log file.")
+            root_logger = logging.getLogger()
+            for handler in root_logger.handlers[:]:
+                if (
+                    isinstance(handler, logging.FileHandler)
+                    and Path(handler.baseFilename) == log_file.absolute()
+                ):
+                    root_logger.removeHandler(handler)
+                    handler.close()
+
             timestamp = datetime.now(timezone.utc).strftime("%Y-%m-%d, %H-%M-%S")
             log_file.rename(history_path / f"{timestamp}.log")
 
