@@ -533,17 +533,18 @@ class JoinDMView(discord.ui.View):
             )
         )
 
-        return discord.Embed(
-            title=f"Join DM settings for {self.interaction.guild}",
-            description=joindm_settings.get("joindm_message")
-            or "No join dm message set.",
-            colour=self.interaction.client.colour,
-        ).add_field(
-            name="Join DM enabled:",
-            value=joindm_settings.get("joindm_enabled"),
-        ).add_field(
-            name="Join DM Embeds:",
-            value=embed_count
+        return (
+            discord.Embed(
+                title=f"Join DM settings for {self.interaction.guild}",
+                description=joindm_settings.get("joindm_message")
+                or "No join dm message set.",
+                colour=self.interaction.client.colour,
+            )
+            .add_field(
+                name="Join DM enabled:",
+                value=joindm_settings.get("joindm_enabled"),
+            )
+            .add_field(name="Join DM Embeds:", value=embed_count)
         )
 
     async def update_enable_button(self) -> None:
