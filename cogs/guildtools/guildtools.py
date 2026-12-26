@@ -69,9 +69,7 @@ class GuildTools(commands.GroupCog, group_name="guildtools"):
                 if isinstance(value, list):
                     return [replace_variables(item) for item in value]
                 if isinstance(value, dict):
-                    return {
-                        key: replace_variables(item) for key, item in value.items()
-                    }
+                    return {key: replace_variables(item) for key, item in value.items()}
                 return value
 
             embeds = replace_variables(embeds)
