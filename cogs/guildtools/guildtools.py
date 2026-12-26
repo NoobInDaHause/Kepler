@@ -43,17 +43,8 @@ class GuildTools(commands.GroupCog, group_name="guildtools"):
             return []
 
         try:
-            formatted = raw_payload.format_map(
-                dict_no_keyerror(
-                    {
-                        "guild_name": guild.name,
-                        "guild_icon_url": guild.icon.url if guild.icon else "",
-                        "guild_banner_url": guild.banner.url if guild.banner else "",
-                    }
-                )
-            )
-            payload = orjson.loads(formatted)
-        except (orjson.JSONDecodeError, AttributeError, KeyError, ValueError):
+            payload = orjson.loads(raw_payload)
+        except orjson.JSONDecodeError:
             return []
 
         if not isinstance(payload, dict):
@@ -61,6 +52,30 @@ class GuildTools(commands.GroupCog, group_name="guildtools"):
 
         embeds = payload.get("embeds")
         if not isinstance(embeds, list):
+            return []
+
+        try:
+            formatter = dict_no_keyerror(
+                {
+                    "guild_name": guild.name,
+                    "guild_icon_url": guild.icon.url if guild.icon else "",
+                    "guild_banner_url": guild.banner.url if guild.banner else "",
+                }
+            )
+
+            def replace_variables(value: object) -> object:
+                if isinstance(value, str):
+                    return value.format_map(formatter)
+                if isinstance(value, list):
+                    return [replace_variables(item) for item in value]
+                if isinstance(value, dict):
+                    return {
+                        key: replace_variables(item) for key, item in value.items()
+                    }
+                return value
+
+            embeds = replace_variables(embeds)
+        except (AttributeError, KeyError, ValueError):
             return []
 
         valid_embeds: list[dict] = []
