@@ -4,9 +4,9 @@ CD /D "%~dp0"
 SET "VENV_DIR=%~dp0.venv"
 SET "VENV_PYTHON=%VENV_DIR%\Scripts\python.exe"
 
-python -c "import sys; raise SystemExit(0 if sys.version_info >= (3, 10) else 1)"
+python -c "import sys; raise SystemExit(0 if sys.version_info >= (3, 11) else 1)"
 IF ERRORLEVEL 1 (
-	ECHO Kepler requires python version 3.10 or newer to run properly.
+	ECHO Kepler requires python version 3.11 or newer to run properly.
 	PAUSE
 	EXIT /B 1
 )

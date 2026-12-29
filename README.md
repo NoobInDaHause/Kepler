@@ -98,7 +98,7 @@ The startup scripts are the **recommended way to start Kepler**.
 
 ## 🖥️ Hosting Kepler
 
-Kepler needs Python 3.10 or newer and a reliable internet connection. It connects to Discord over an outbound connection, so you do not need to open or forward inbound ports. Keep the project directory writable: Kepler stores its SQLite databases in `cogs_data/` and writes `logs.log` in the project directory.
+Kepler needs Python 3.11 or newer and a reliable internet connection. It connects to Discord over an outbound connection, so you do not need to open or forward inbound ports. Keep the project directory writable: Kepler stores its SQLite databases in `cogs_data/` and writes `logs.log` in the project directory.
 
 For a continuously available bot, use an always-on Windows or Linux VM. A personal computer works too, but Kepler is offline whenever the device is off, asleep, or disconnected from the internet.
 

@@ -24,6 +24,8 @@ Stable versions are distributed through **GitHub Releases**.
 
 ## 🛠️ Setting Up the Development Environment
 
+Kepler requires Python 3.11 or newer.
+
 ### 1. Fork the Repository
 
 Fork the upstream Martin repository to your own GitHub account.
