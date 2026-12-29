@@ -94,7 +94,7 @@ make check-syntax
 
 The check installs dependencies, compiles all Python files, and imports `main.py`.
 
-CI runs this check on Python 3.11, 3.12, 3.13, and 3.14.
+The Syntax Check workflow runs this check on Python 3.11, 3.12, 3.13, and 3.14.
 
 To apply the repository's Black, isort, and autoflake formatting tools:
 
