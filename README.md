@@ -36,6 +36,15 @@ If you simply want to run Kepler, download a stable release instead of cloning t
 
 ## 🚀 Getting Started
 
+### Prerequisites
+
+* Python 3.11 or newer
+* A Discord application and bot
+* A stable internet connection
+* Write access to the project directory
+
+Kepler creates a `.venv` virtual environment and installs dependencies from `requirements.txt` when you use the provided startup scripts.
+
 ### 1. Create a Discord Bot
 
 Before running Kepler, you need to create a Discord application and bot.
@@ -46,6 +55,7 @@ Before running Kepler, you need to create a Discord application and bot.
 4. Open the **Bot** section.
 5. Click **Add Bot**.
 6. Copy the bot's **Token** and keep it private.
+7. Open **Bot → Privileged Gateway Intents** and enable the intents required for the features you use. Kepler requests message content, presence, and member intents.
 
 > 🔐 **Never share your bot token or commit it to GitHub.**
 >
@@ -61,11 +71,25 @@ You can then use the generated installation link to add Kepler to your server.
 
 ### 3. Configure Kepler
 
-Rename the example configuration files:
+Create the runtime configuration from the provided examples:
 
 ```text
 .env.example       → .env
 config.json.example → config.json
+```
+
+On Windows, from the project directory:
+
+```powershell
+Copy-Item .env.example .env
+Copy-Item config.json.example config.json
+```
+
+On Linux or macOS:
+
+```bash
+cp .env.example .env
+cp config.json.example config.json
 ```
 
 Open both files and configure them according to your setup.
@@ -98,7 +122,7 @@ The startup scripts are the **recommended way to start Kepler**.
 
 ## 🖥️ Hosting Kepler
 
-Kepler needs Python 3.11 or newer and a reliable internet connection. It connects to Discord over an outbound connection, so you do not need to open or forward inbound ports. Keep the project directory writable: Kepler stores its SQLite databases in `cogs_data/` and writes `logs.log` in the project directory.
+Starting from version 1.9.0 Kepler needs Python 3.11 or newer and a reliable internet connection. It connects to Discord over an outbound connection, so you do not need to open or forward inbound ports. Keep the project directory writable: Kepler stores its SQLite databases in `cogs_data/` and writes `logs.log` in the project directory.
 
 For a continuously available bot, use an always-on Windows or Linux VM. A personal computer works too, but Kepler is offline whenever the device is off, asleep, or disconnected from the internet.
 
@@ -158,7 +182,7 @@ Use the platform's startup script as above. Keep the device awake and connected 
 
 ### Updates and backups
 
-Keep `.env` private and restrict access to it; it contains the bot token. Back up `config.json` and `cogs_data/` regularly, preferably while Kepler is stopped. Before updating the code or dependencies, stop Kepler and make a backup so you can restore its configuration and database files if needed.
+Keep `.env` private and restrict access to it; it contains the bot token and API keys. Back up `config.json` and `cogs_data/` regularly, preferably while Kepler is stopped. Before updating the code or dependencies, stop Kepler and make a backup so you can restore its configuration and database files if needed.
 
 ---
 
@@ -171,8 +195,9 @@ Keep `.env` private and restrict access to it; it contains the bot token. Back u
 * 🔐 Owner-only functionality
 * 💾 SQLite-based persistent data
 * ⚙️ Configurable settings
-* 🔄 Automated development checks
+* 🔄 Automated syntax checks
 * 📦 Stable versioned releases
+* 🔑 Runtime API-key management
 
 More features are being developed.
 
@@ -184,8 +209,8 @@ More features are being developed.
 * 🤖 **discord.py**
 * 💾 **SQLite**
 * ⚡ **asyncio**
-* 🔍 **Ruff**
-* 🛡️ **CodeQL**
+* 🎨 **Black**
+* 🧹 **isort** and **autoflake**
 * 🔄 **GitHub Actions**
 
 ---
@@ -203,6 +228,16 @@ Check out **[CONTRIBUTING.md](CONTRIBUTING.md)** for development and contributio
 Stable versions of Kepler are distributed through **GitHub Releases**.
 
 The repository itself should be considered the **development version**, while releases represent versions intended for normal use.
+
+---
+
+## 🔐 Security
+
+Do not report security vulnerabilities through public issues if they could expose credentials or active bot deployments. Follow [SECURITY.md](SECURITY.md) for the current reporting guidance.
+
+## 📄 License
+
+Kepler is licensed under the [MIT License](LICENSE).
 
 ---
 

@@ -24,26 +24,40 @@ Stable versions are distributed through **GitHub Releases**.
 
 ## 🛠️ Setting Up the Development Environment
 
-Kepler requires Python 3.11 or newer.
+Starting from version 1.9.0 Kepler requires Python 3.11 or newer.
 
 ### 1. Fork the Repository
 
-Fork the upstream Martin repository to your own GitHub account.
+Fork the upstream Kepler repository to your own GitHub account.
 
 Then clone your fork:
 
 ```bash
-git clone https://github.com/NoobInDaHause/Martin.git Kepler
+git clone https://github.com/<YOUR_GITHUB_USERNAME>/Kepler.git
 cd Kepler
 ```
 
 ### 2. Configure Kepler
 
-Rename the example configuration files:
+Create the runtime configuration files:
 
 ```text
 .env.example       → .env
 config.json.example → config.json
+```
+
+On Windows:
+
+```powershell
+Copy-Item .env.example .env
+Copy-Item config.json.example config.json
+```
+
+On Linux or macOS:
+
+```bash
+cp .env.example .env
+cp config.json.example config.json
 ```
 
 Configure them for your development environment.
@@ -63,10 +77,32 @@ start_bot.bat
 #### Linux
 
 ```bash
-./start_bot.sh
+bash start_bot.sh
 ```
 
 Using the startup scripts is preferred over manually starting the bot because they provide the intended development environment for Kepler.
+
+The scripts create `.venv` and reinstall dependencies whenever `requirements.txt` changes.
+
+### 4. Run Development Checks
+
+After creating the virtual environment, run:
+
+```bash
+make check-syntax
+```
+
+The check installs dependencies, compiles all Python files, and imports `main.py`.
+
+CI runs this check on Python 3.11, 3.12, 3.13, and 3.14.
+
+To apply the repository's Black, isort, and autoflake formatting tools:
+
+```bash
+make style-reformat
+```
+
+Formatting can modify many files, so review the resulting diff before committing.
 
 ---
 
@@ -76,9 +112,11 @@ Kepler uses a modular architecture.
 
 ### `cogs/`
 
-Contains the bot's individual features and commands.
+Contains the bot's individual features and slash commands.
 
 When adding a new bot feature, it will generally belong in its own Cog.
+
+Each Cog folder should contain an `__init__.py`, its implementation modules, and an `info.json` file containing metadata and optional package requirements.
 
 ### `keplerbot/`
 
@@ -112,8 +150,10 @@ When contributing:
 * Reuse existing utilities when possible.
 * Keep asynchronous code asynchronous.
 * Avoid introducing unnecessary dependencies.
+* Add or update Cog metadata when dependencies are required.
+* Keep Discord permissions and command checks scoped to the functionality they protect.
 
-Kepler uses **Black Formatter** for checks.
+The repository formatting workflow uses **Black**, **isort**, and **autoflake**.
 
 ---
 
@@ -134,12 +174,14 @@ When adding a new feature:
 
 Before opening a Pull Request:
 
-1. Make sure your branch contains only the changes related to your contribution.
-2. Test your changes.
-3. Check for linting or other development errors.
-4. Write a clear commit message.
-5. Explain what your Pull Request changes.
-6. Mention any known limitations or unfinished parts.
+1. Create a branch from `master`.
+2. Make sure your branch contains only the changes related to your contribution.
+3. Configure `.env` and `config.json` locally and test the affected commands or features.
+4. Run `make check-syntax`.
+5. Use `make style-reformat` if formatting changes are needed, and review its diff.
+6. Write a clear commit message.
+7. Explain what your Pull Request changes and why.
+8. Mention any known limitations or unfinished parts.
 
 Keep Pull Requests focused when possible. Smaller, focused changes are easier to review and maintain.
 
