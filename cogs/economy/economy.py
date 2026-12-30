@@ -1,16 +1,17 @@
 import logging
 import unicodedata
-from typing import Optional
 
 from discord import app_commands
 from discord.ext import commands
 from emoji import EMOJI_DATA
 
 from keplerbot import Kepler, KeplerInteraction
-from utilities.checks import is_owner
+from utilities.checks import bot_has_permissions, is_owner
+from utilities.exceptions import BadArgument
 from utilities.transformers import _EmojiTransformer
 
 from .economy_data_manager import DEFAULT_CURRENCY_SYMBOL, EconomyDataBase
+from .views import EconomySettingsView
 
 
 class Economy(commands.GroupCog, group_name="economy"):
@@ -46,11 +47,41 @@ class Economy(commands.GroupCog, group_name="economy"):
     async def get_balance(self, user_id: int) -> float:
         return await self.db.get_balance(user_id)
 
-    async def withdraw(self, user_id: int, amount: float) -> Optional[float]:
+    async def withdraw(self, user_id: int, amount: float) -> float | None:
         return await self.db.withdraw(user_id, amount)
 
     async def deposit(self, user_id: int, amount: float) -> float:
         return await self.db.deposit(user_id, amount)
+
+    async def _set_currency_symbol(
+        self,
+        interaction: KeplerInteraction,
+        symbol: str,
+    ) -> bool:
+        symbol = symbol.strip()
+        try:
+            if self._is_unicode_symbol(symbol) and symbol not in EMOJI_DATA:
+                transformed_symbol = symbol
+            else:
+                transformed_symbol = await _EmojiTransformer().transform(
+                    interaction,
+                    symbol,
+                )
+            self.currency_symbol = await self.db.set_currency_symbol(
+                str(transformed_symbol)
+            )
+        except (BadArgument, ValueError) as error:
+            await interaction.response_or_followup(
+                content=str(error),
+                ephemeral=True,
+            )
+            return False
+
+        await interaction.response_or_followup(
+            content=f"The global economy currency symbol is now {self.currency_symbol}.",
+            ephemeral=True,
+        )
+        return True
 
     @app_commands.command(name="balance", description="Check your global cash balance.")
     async def balance(self, interaction: KeplerInteraction) -> None:
@@ -60,29 +91,10 @@ class Economy(commands.GroupCog, group_name="economy"):
         )
 
     @app_commands.command(
-        name="setcurrency",
-        description="Change the symbol used for the global economy currency.",
+        name="settings",
+        description="Manage global economy settings.",
     )
-    @app_commands.describe(symbol="A Unicode symbol, emoji, or custom Discord emoji.")
     @is_owner()
-    async def set_currency(
-        self, interaction: KeplerInteraction, symbol: app_commands.Range[str, 1, 100]
-    ) -> None:
-        symbol = symbol.strip()
-        if self._is_unicode_symbol(symbol) and symbol not in EMOJI_DATA:
-            transformed_symbol = symbol
-        else:
-            transformed_symbol = await _EmojiTransformer().transform(
-                interaction, symbol
-            )
-
-        try:
-            self.currency_symbol = await self.db.set_currency_symbol(
-                str(transformed_symbol)
-            )
-        except ValueError as error:
-            await interaction.response_or_followup(content=str(error))
-            return
-        await interaction.response_or_followup(
-            content=f"The global economy currency symbol is now {self.currency_symbol}."
-        )
+    @bot_has_permissions(embed_links=True)
+    async def settings(self, interaction: KeplerInteraction) -> None:
+        await EconomySettingsView(self, interaction).start()
