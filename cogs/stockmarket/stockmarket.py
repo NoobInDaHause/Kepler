@@ -13,17 +13,8 @@ from discord.ext import commands
 from keplerbot import Kepler, KeplerInteraction
 from utilities.checks import bot_has_permissions, is_owner
 
-from .stockmarket_data_manager import (
-    StockMarketDataBase,
-    StockMarketError,
-    TradeQuote,
-)
-from .views import (
-    PricePoint,
-    StockMarketAdminView,
-    StockMarketView,
-    StockPriceHistory,
-)
+from .stockmarket_data_manager import StockMarketDataBase, StockMarketError, TradeQuote
+from .views import PricePoint, StockMarketAdminView, StockMarketView, StockPriceHistory
 
 if TYPE_CHECKING:
     from cogs.economy.economy import Economy

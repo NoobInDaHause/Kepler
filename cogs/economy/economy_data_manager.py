@@ -73,9 +73,7 @@ class EconomyDataBase(DataManager):
             raise RuntimeError(f"Account {user_id} was not created.")
         return float(result[0])
 
-    async def withdraw(
-        self, user_id: int, amount: float
-    ) -> Optional[float]:
+    async def withdraw(self, user_id: int, amount: float) -> Optional[float]:
         if not math.isfinite(amount) or amount <= 0:
             raise ValueError("Withdrawal amount must be greater than zero.")
 
