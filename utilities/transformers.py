@@ -1,11 +1,13 @@
 from __future__ import annotations
 
 import re
-from datetime import timedelta
-from typing import TYPE_CHECKING, Union
+from datetime import datetime, timedelta
+from typing import TYPE_CHECKING, List, Union, Optional, Collection
 
+import discord
 from discord import app_commands
 from discord.ext import commands
+from emoji import EMOJI_DATA
 
 from utilities.exceptions import BadArgument
 
@@ -132,8 +134,23 @@ class _TimeDeltaTransformer(app_commands.Transformer):
         return total
 
 
+class _EmojiTransformer(app_commands.Transformer):
+    async def transform(
+        self, interaction: KeplerInteraction, value: str
+    ) -> Union[discord.Emoji, str]:
+        ctx = await interaction.client.get_context(interaction)
+        if value.strip() in EMOJI_DATA.keys():
+            return value.strip()
+        try:
+            return await commands.EmojiConverter().convert(ctx, value.strip())
+        except commands.BadArgument as e:
+            raise BadArgument(e) from e
+
+
 # sourcery skip: assign-if-exp
 if TYPE_CHECKING:
     TimeDeltaTransformer = timedelta
+    EmojiTransformer = Union[discord.Emoji, str]
 else:
     TimeDeltaTransformer = _TimeDeltaTransformer
+    EmojiTransformer = _EmojiTransformer

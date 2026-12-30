@@ -1,0 +1,5 @@
+{
+  "name": "StockMarket",
+  "authors": ["NoobInDaHause"],
+  "requirements": ["quickchart-io>=3.0.0"]
+}

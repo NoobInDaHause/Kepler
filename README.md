@@ -192,6 +192,7 @@ Keep `.env` private and restrict access to it; it contains the bot token and API
 * 🧩 Modular Cog architecture
 * 🛡️ Moderation system
 * 🚫 Blacklist system
+* 💱 Global economy
 * 🔐 Owner-only functionality
 * 💾 SQLite-based persistent data
 * ⚙️ Configurable settings

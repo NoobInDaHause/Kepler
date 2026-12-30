@@ -35,9 +35,10 @@ class DataManager:
     async def execute(
         self,
         sql_command: str,
-        args: tuple = None,
+        args: Optional[tuple] = None,
         select: bool = False,
         one_all: Literal["one", "all"] = "one",
+        connection: Optional[aiosqlite.Connection] = None,
     ) -> Optional[List[Union[Tuple[Union[str, int]], str, int]]]:
         """Execute a SQL command.
 
@@ -51,6 +52,8 @@ class DataManager:
             Whether this is a SELECT query. Defaults to False.
         one_all : Literal["one", "all"], optional
             Whether to return one result or all results. Defaults to "one".
+        connection : aiosqlite.Connection, optional
+            Existing connection to reuse. The caller controls its transaction.
 
         Returns
         -------
@@ -68,20 +71,37 @@ class DataManager:
                 f"Parameter 'one_all' should only be {discord.utils._human_join(list(accepted), final='and')}."
             )
 
+        if connection is not None:
+            return await self._execute_on_connection(
+                connection, sql_command, args, select, one_all, commit=False
+            )
+
         async with aiosqlite.connect(self.path) as db:
-            if args is not None:
-                cursor = await db.execute(sql_command, args)
-            else:
-                cursor = await db.execute(sql_command)
+            return await self._execute_on_connection(
+                db, sql_command, args, select, one_all, commit=True
+            )
 
-            if select:
-                return (
-                    await cursor.fetchone()
-                    if one_all == "one"
-                    else await cursor.fetchall()
-                )
+    async def _execute_on_connection(
+        self,
+        connection: aiosqlite.Connection,
+        sql_command: str,
+        args: Optional[tuple],
+        select: bool,
+        one_all: Literal["one", "all"],
+        commit: bool,
+    ) -> Optional[List[Union[Tuple[Union[str, int]], str, int]]]:
+        if args is not None:
+            cursor = await connection.execute(sql_command, args)
+        else:
+            cursor = await connection.execute(sql_command)
 
-            await db.commit()
+        if select:
+            return (
+                await cursor.fetchone() if one_all == "one" else await cursor.fetchall()
+            )
+
+        if commit:
+            await connection.commit()
 
     # new in version v1.4.0
     async def check_if_column_exists(
