@@ -48,7 +48,7 @@ class Economy(commands.GroupCog, group_name="economy"):
 
     async def withdraw(
         self, user_id: int, amount: float
-    ) -> Optional[float]:  # noqa: UP045
+    ) -> Optional[float]:
         return await self.db.withdraw(user_id, amount)
 
     async def deposit(self, user_id: int, amount: float) -> float:

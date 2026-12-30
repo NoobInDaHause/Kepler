@@ -110,9 +110,9 @@ class StockMarketDataBase(DataManager):
     async def edit_stock(
         self,
         symbol: str,
-        company_name: Optional[str],  # noqa: UP045
-        base_price_cents: Optional[int],  # noqa: UP045
-        issued_shares: Optional[int],  # noqa: UP045
+        company_name: Optional[str],
+        base_price_cents: Optional[int],
+        issued_shares: Optional[int],
     ) -> MarketStock:
         symbol = symbol.strip().upper()
         if company_name is None and base_price_cents is None and issued_shares is None:

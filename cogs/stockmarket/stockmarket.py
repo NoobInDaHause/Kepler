@@ -2,37 +2,31 @@ from __future__ import annotations
 
 import asyncio
 import logging
-from datetime import datetime, timezone
 from decimal import ROUND_HALF_UP, Decimal
-from io import BytesIO
 from time import time_ns
-from typing import TYPE_CHECKING, Optional, TypedDict
+from typing import TYPE_CHECKING
 
 import discord
-import requests
 from discord import app_commands
 from discord.ext import commands
-from quickchart import QuickChart
 
 from keplerbot import Kepler, KeplerInteraction
 from utilities.checks import bot_has_permissions, is_owner
 
-from .stockmarket_data_manager import StockMarketDataBase, StockMarketError
+from .stockmarket_data_manager import (
+    StockMarketDataBase,
+    StockMarketError,
+    TradeQuote,
+)
+from .views import (
+    PricePoint,
+    StockMarketAdminView,
+    StockMarketView,
+    StockPriceHistory,
+)
 
 if TYPE_CHECKING:
     from cogs.economy.economy import Economy
-
-
-class PricePoint(TypedDict):
-    recorded_at_ms: int
-    price_cents: int
-
-
-class StockPriceHistory(TypedDict):
-    symbol: str
-    company_name: str
-    currency_symbol: str
-    points: list[PricePoint]
 
 
 class StockMarket(commands.GroupCog, group_name="stockmarket"):
@@ -93,38 +87,72 @@ class StockMarket(commands.GroupCog, group_name="stockmarket"):
             "points": self._price_history[symbol].copy(),
         }
 
-    def _get_economy(self) -> Optional[Economy]:  # noqa: UP045
+    def _get_economy(self) -> Economy | None:
         return self.bot.get_cog("Economy")
 
     async def _respond_error(
-        self, interaction: KeplerInteraction, message: str
+        self,
+        interaction: KeplerInteraction,
+        message: str,
+        *,
+        ephemeral: bool = False,
     ) -> None:
         await interaction.response_or_followup(
             embed=discord.Embed(
                 title="Stock Market Error",
                 description=message,
                 colour=discord.Colour.red(),
-            )
+            ),
+            ephemeral=ephemeral,
         )
 
-    @app_commands.command(name="add", description="Add a stock to the global market.")
-    @app_commands.describe(
-        symbol="A unique 1-5 character stock symbol.",
-        company_name="The fictional company name.",
-        starting_price="Starting price in the current economy currency.",
-        shares="Total shares available for trading.",
-    )
-    @is_owner()
-    @bot_has_permissions(embed_links=True)
-    async def add_stock(
+    def _trade_result_embed(
+        self,
+        trade: TradeQuote,
+        balance: float,
+        economy: Economy,
+        *,
+        sale: bool,
+    ) -> discord.Embed:
+        action = "Sold" if sale else "Bought"
+        embed = discord.Embed(
+            title="Shares Sold" if sale else "Shares Purchased",
+            description=(
+                f"{action} {trade['quantity']:,} shares of **{trade['symbol']}** "
+                f"({trade['company_name']}) for "
+                f"{self._format_currency(trade['total_cents'])}."
+            ),
+            colour=discord.Colour.orange() if sale else discord.Colour.green(),
+        )
+        embed.add_field(
+            name="New quote",
+            value=f"{self._format_currency(trade['price_cents'])} per share",
+            inline=True,
+        )
+        embed.add_field(
+            name="Balance",
+            value=economy.format_currency(balance),
+            inline=True,
+        )
+        return embed
+
+    async def _add_stock(
         self,
         interaction: KeplerInteraction,
-        symbol: app_commands.Range[str, 1, 5],
-        company_name: app_commands.Range[str, 1, 100],
-        starting_price: app_commands.Range[float, 0.01, 1_000_000_000.0],
-        shares: app_commands.Range[int, 1, 2_147_483_647],
-    ) -> None:
+        symbol: str,
+        company_name: str,
+        starting_price: float,
+        shares: int,
+    ) -> bool:
         try:
+            if not 0.01 <= starting_price <= 1_000_000_000:
+                raise StockMarketError(
+                    "Starting price must be between 0.01 and 1,000,000,000."
+                )
+            if not 1 <= shares <= 2_147_483_647:
+                raise StockMarketError(
+                    "Share supply must be between 1 and 2,147,483,647."
+                )
             stock = await self.db.add_stock(
                 symbol,
                 company_name,
@@ -132,7 +160,8 @@ class StockMarket(commands.GroupCog, group_name="stockmarket"):
                 shares,
             )
         except StockMarketError as error:
-            return await self._respond_error(interaction, str(error))
+            await self._respond_error(interaction, str(error), ephemeral=True)
+            return False
 
         self._record_price(stock["symbol"], stock["price_cents"])
         embed = discord.Embed(
@@ -149,25 +178,17 @@ class StockMarket(commands.GroupCog, group_name="stockmarket"):
             inline=True,
         )
         embed.add_field(name="Share supply", value=f"{shares:,}", inline=True)
-        await interaction.response_or_followup(embed=embed)
+        await interaction.response_or_followup(embed=embed, ephemeral=True)
+        return True
 
-    @app_commands.command(name="edit", description="Edit a stock in the global market.")
-    @app_commands.describe(
-        symbol="The stock symbol to edit.",
-        company_name="New fictional company name.",
-        starting_price="New starting price in the current economy currency.",
-        shares="New total share supply; cannot be below shares already owned.",
-    )
-    @is_owner()
-    @bot_has_permissions(embed_links=True)
-    async def edit_stock(
+    async def _edit_stock(
         self,
         interaction: KeplerInteraction,
         symbol: str,
-        company_name: Optional[str] = None,  # noqa: UP045
-        starting_price: Optional[float] = None,  # noqa: UP045
-        shares: Optional[int] = None,  # noqa: UP045
-    ) -> None:
+        company_name: str | None = None,
+        starting_price: float | None = None,
+        shares: int | None = None,
+    ) -> bool:
         try:
             stock = await self.db.edit_stock(
                 symbol,
@@ -180,7 +201,8 @@ class StockMarket(commands.GroupCog, group_name="stockmarket"):
                 shares,
             )
         except StockMarketError as error:
-            return await self._respond_error(interaction, str(error))
+            await self._respond_error(interaction, str(error), ephemeral=True)
+            return False
 
         if starting_price is not None or shares is not None:
             self._record_price(stock["symbol"], stock["price_cents"])
@@ -199,19 +221,19 @@ class StockMarket(commands.GroupCog, group_name="stockmarket"):
             value=f"{stock['available_shares']:,}",
             inline=True,
         )
-        await interaction.response_or_followup(embed=embed)
+        await interaction.response_or_followup(embed=embed, ephemeral=True)
+        return True
 
-    @app_commands.command(
-        name="remove", description="Remove a stock with no outstanding holdings."
-    )
-    @app_commands.describe(symbol="The stock symbol to remove.")
-    @is_owner()
-    @bot_has_permissions(embed_links=True)
-    async def remove_stock(self, interaction: KeplerInteraction, symbol: str) -> None:
+    async def _remove_stock(
+        self,
+        interaction: KeplerInteraction,
+        symbol: str,
+    ) -> bool:
         try:
             company_name = await self.db.remove_stock(symbol)
         except StockMarketError as error:
-            return await self._respond_error(interaction, str(error))
+            await self._respond_error(interaction, str(error), ephemeral=True)
+            return False
 
         self._price_history.pop(symbol.strip().upper(), None)
         await interaction.response_or_followup(
@@ -219,48 +241,17 @@ class StockMarket(commands.GroupCog, group_name="stockmarket"):
                 title="Stock Removed",
                 description=f"Removed **{symbol.strip().upper()}** ({company_name}).",
                 colour=discord.Colour.orange(),
-            )
+            ),
+            ephemeral=True,
         )
+        return True
 
-    @app_commands.command(
-        name="market", description="View global stock prices and available shares."
-    )
-    @bot_has_permissions(embed_links=True)
-    async def market(self, interaction: KeplerInteraction) -> None:
-        market = await self.db.get_market()
-        economy = self._get_economy()
-        description = "\n".join(
-            f"**{stock['symbol']}** — {stock['company_name']}: "
-            f"{self._format_currency(stock['price_cents'])} per share "
-            f"({stock['available_shares']:,} available)"
-            for stock in market
-        )
-        balance = (
-            f"\nYour balance: {economy.format_currency(await economy.get_balance(interaction.user.id))}"
-            if economy is not None
-            else ""
-        )
-        embed = discord.Embed(
-            title="Global Knockoff Stock Market",
-            description=description or "No stocks have been configured yet.",
-            colour=self.bot.colour,
-        )
-        if balance:
-            embed.add_field(name="Your balance", value=balance.strip(), inline=False)
-        await interaction.response_or_followup(embed=embed)
-
-    @app_commands.command(name="buy", description="Buy shares in a fictional company.")
-    @app_commands.describe(
-        symbol="The stock symbol shown by /stockmarket.",
-        shares="The number of shares to buy.",
-    )
-    @bot_has_permissions(embed_links=True)
-    async def buy(
+    async def _buy_shares(
         self,
         interaction: KeplerInteraction,
         symbol: str,
-        shares: app_commands.Range[int, 1],
-    ) -> None:
+        shares: int,
+    ) -> bool:
         try:
             async with self.trade_lock:
                 economy = self._get_economy()
@@ -300,41 +291,21 @@ class StockMarket(commands.GroupCog, group_name="stockmarket"):
                     raise
                 self._record_price(trade["symbol"], trade["price_cents"])
         except StockMarketError as error:
-            return await self._respond_error(interaction, str(error))
+            await self._respond_error(interaction, str(error), ephemeral=True)
+            return False
 
-        embed = discord.Embed(
-            title="Shares Purchased",
-            description=(
-                f"Bought {trade['quantity']:,} shares of **{trade['symbol']}** "
-                f"({trade['company_name']}) for "
-                f"{self._format_currency(trade['total_cents'])}."
-            ),
-            colour=discord.Colour.green(),
+        await interaction.response_or_followup(
+            embed=self._trade_result_embed(trade, balance, economy, sale=False),
+            ephemeral=True,
         )
-        embed.add_field(
-            name="New quote",
-            value=f"{self._format_currency(trade['price_cents'])} per share",
-            inline=True,
-        )
-        embed.add_field(
-            name="Balance",
-            value=economy.format_currency(balance),
-            inline=True,
-        )
-        await interaction.response_or_followup(embed=embed)
+        return True
 
-    @app_commands.command(name="sell", description="Sell shares you own.")
-    @app_commands.describe(
-        symbol="The stock symbol shown by /stockmarket.",
-        shares="The number of shares to sell.",
-    )
-    @bot_has_permissions(embed_links=True)
-    async def sell(
+    async def _sell_shares(
         self,
         interaction: KeplerInteraction,
         symbol: str,
-        shares: app_commands.Range[int, 1],
-    ) -> None:
+        shares: int,
+    ) -> bool:
         try:
             async with self.trade_lock:
                 economy = self._get_economy()
@@ -367,28 +338,30 @@ class StockMarket(commands.GroupCog, group_name="stockmarket"):
                     raise
                 self._record_price(trade["symbol"], trade["price_cents"])
         except StockMarketError as error:
-            return await self._respond_error(interaction, str(error))
+            await self._respond_error(interaction, str(error), ephemeral=True)
+            return False
 
-        embed = discord.Embed(
-            title="Shares Sold",
-            description=(
-                f"Sold {trade['quantity']:,} shares of **{trade['symbol']}** "
-                f"({trade['company_name']}) for "
-                f"{self._format_currency(trade['total_cents'])}."
-            ),
-            colour=discord.Colour.orange(),
+        await interaction.response_or_followup(
+            embed=self._trade_result_embed(trade, balance, economy, sale=True),
+            ephemeral=True,
         )
-        embed.add_field(
-            name="New quote",
-            value=f"{self._format_currency(trade['price_cents'])} per share",
-            inline=True,
-        )
-        embed.add_field(
-            name="Balance",
-            value=economy.format_currency(balance),
-            inline=True,
-        )
-        await interaction.response_or_followup(embed=embed)
+        return True
+
+    @app_commands.command(
+        name="manage",
+        description="Add, edit, or remove stocks from the global market.",
+    )
+    @is_owner()
+    @bot_has_permissions(embed_links=True)
+    async def manage_stocks(self, interaction: KeplerInteraction) -> None:
+        await StockMarketAdminView(self, interaction).start()
+
+    @app_commands.command(
+        name="market", description="View global stock prices and available shares."
+    )
+    @bot_has_permissions(embed_links=True, attach_files=True)
+    async def market(self, interaction: KeplerInteraction) -> None:
+        await StockMarketView(self, interaction).start()
 
     @app_commands.command(
         name="portfolio", description="View your global stocks and cash."
@@ -419,167 +392,3 @@ class StockMarket(commands.GroupCog, group_name="stockmarket"):
                 inline=False,
             )
         await interaction.response_or_followup(embed=embed)
-
-    @staticmethod
-    def _create_price_chart(history: StockPriceHistory) -> QuickChart:
-        chart = QuickChart()
-        chart.width = 1100
-        chart.height = 650
-        chart.device_pixel_ratio = 2
-        chart.background_color = "#171b24"
-        chart.version = "4"
-        chart.timeout = 20
-        points = history["points"]
-        chart.config = {
-            "type": "line",
-            "data": {
-                "labels": [
-                    datetime.fromtimestamp(
-                        point["recorded_at_ms"] / 1000,
-                        tz=timezone.utc,
-                    ).strftime("%m-%d %H:%M")
-                    for point in points
-                ],
-                "datasets": [
-                    {
-                        "label": "Share price",
-                        "data": [point["price_cents"] / 100 for point in points],
-                        "borderColor": "#52aeff",
-                        "backgroundColor": "rgba(82, 174, 255, 0.15)",
-                        "borderWidth": 3,
-                        "pointRadius": 3,
-                        "pointHoverRadius": 5,
-                        "fill": False,
-                        "tension": 0.2,
-                    }
-                ],
-            },
-            "options": {
-                "responsive": False,
-                "plugins": {
-                    "legend": {"display": False},
-                    "title": {
-                        "display": True,
-                        "text": [
-                            f"{history['company_name']} ({history['symbol']})",
-                            "Latest 50 recorded prices (UTC)",
-                        ],
-                        "color": "#dce2ec",
-                    },
-                },
-                "scales": {
-                    "x": {
-                        "grid": {"color": "rgba(85, 95, 115, 0.25)"},
-                        "ticks": {
-                            "color": "#dce2ec",
-                            "maxTicksLimit": 6,
-                            "maxRotation": 0,
-                        },
-                    },
-                    "y": {
-                        "beginAtZero": False,
-                        "grid": {"color": "rgba(85, 95, 115, 0.25)"},
-                        "ticks": {"color": "#dce2ec"},
-                        "title": {
-                            "display": True,
-                            "text": "Share price",
-                            "color": "#dce2ec",
-                        },
-                    },
-                },
-            },
-        }
-        return chart
-
-    @app_commands.command(
-        name="history",
-        description="View the latest 50 recorded prices for a stock.",
-    )
-    @app_commands.describe(symbol="The stock symbol shown by /stockmarket market.")
-    @bot_has_permissions(embed_links=True, attach_files=True)
-    async def history(self, interaction: KeplerInteraction, symbol: str) -> None:
-        try:
-            history = await self._get_price_history(symbol)
-        except StockMarketError as error:
-            return await self._respond_error(interaction, str(error))
-
-        await interaction.response.defer(thinking=True)
-        chart = self._create_price_chart(history)
-        try:
-            image = await asyncio.to_thread(chart.get_bytes)
-        except (requests.RequestException, RuntimeError) as error:
-            self.log.warning(
-                "QuickChart failed to render history for %s: %s",
-                history["symbol"],
-                error,
-            )
-            return await self._respond_error(
-                interaction,
-                "Could not render the price chart. Please try again later.",
-            )
-
-        if not image.startswith(b"\x89PNG\r\n\x1a\n"):
-            self.log.warning(
-                "QuickChart returned invalid image data for %s.",
-                history["symbol"],
-            )
-            return await self._respond_error(
-                interaction,
-                "Could not render the price chart. Please try again later.",
-            )
-
-        filename = f"{history['symbol'].lower()}-price-history.png"
-        embed = discord.Embed(
-            title=f"{history['company_name']} ({history['symbol']}) Price History",
-            description=(
-                f"Latest {len(history['points'])} recorded prices in "
-                f"{history['currency_symbol']} (UTC)."
-            ),
-            colour=self.bot.colour,
-        ).set_image(url=f"attachment://{filename}")
-        await interaction.response_or_followup(
-            embed=embed,
-            file=discord.File(BytesIO(image), filename=filename),
-        )
-
-    @edit_stock.autocomplete("symbol")
-    @remove_stock.autocomplete("symbol")
-    @buy.autocomplete("symbol")
-    @sell.autocomplete("symbol")
-    @history.autocomplete("symbol")
-    async def autocomplete_stock_symbol(
-        self,
-        interaction: KeplerInteraction,
-        current: str,
-    ) -> list[app_commands.Choice[str]]:
-        query = current.strip().casefold()
-        stocks = await self.db.get_market()
-        command = interaction.command
-        if command is not None and command.name == "sell":
-            holdings = await self.db.get_holdings(interaction.user.id)
-            held_symbols = {holding["symbol"] for holding in holdings}
-            stocks = [stock for stock in stocks if stock["symbol"] in held_symbols]
-
-        matches = [
-            stock
-            for stock in stocks
-            if not query
-            or query in stock["symbol"].casefold()
-            or query in stock["company_name"].casefold()
-        ]
-        matches.sort(
-            key=lambda stock: (
-                not (
-                    stock["symbol"].casefold().startswith(query)
-                    or stock["company_name"].casefold().startswith(query)
-                ),
-                stock["symbol"],
-            )
-        )
-        return [
-            app_commands.Choice(
-                name=f"{stock['symbol']} - {stock['company_name']}"[:100],
-                value=stock["symbol"],
-            )
-            for stock in matches[:25]
-        ]

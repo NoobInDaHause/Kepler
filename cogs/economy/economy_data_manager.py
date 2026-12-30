@@ -75,7 +75,7 @@ class EconomyDataBase(DataManager):
 
     async def withdraw(
         self, user_id: int, amount: float
-    ) -> Optional[float]:  # noqa: UP045
+    ) -> Optional[float]:
         if not math.isfinite(amount) or amount <= 0:
             raise ValueError("Withdrawal amount must be greater than zero.")
 
