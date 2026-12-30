@@ -541,3 +541,45 @@ class StockMarket(commands.GroupCog, group_name="stockmarket"):
             embed=embed,
             file=discord.File(BytesIO(image), filename=filename),
         )
+
+    @edit_stock.autocomplete("symbol")
+    @remove_stock.autocomplete("symbol")
+    @buy.autocomplete("symbol")
+    @sell.autocomplete("symbol")
+    @history.autocomplete("symbol")
+    async def autocomplete_stock_symbol(
+        self,
+        interaction: KeplerInteraction,
+        current: str,
+    ) -> list[app_commands.Choice[str]]:
+        query = current.strip().casefold()
+        stocks = await self.db.get_market()
+        command = interaction.command
+        if command is not None and command.name == "sell":
+            holdings = await self.db.get_holdings(interaction.user.id)
+            held_symbols = {holding["symbol"] for holding in holdings}
+            stocks = [stock for stock in stocks if stock["symbol"] in held_symbols]
+
+        matches = [
+            stock
+            for stock in stocks
+            if not query
+            or query in stock["symbol"].casefold()
+            or query in stock["company_name"].casefold()
+        ]
+        matches.sort(
+            key=lambda stock: (
+                not (
+                    stock["symbol"].casefold().startswith(query)
+                    or stock["company_name"].casefold().startswith(query)
+                ),
+                stock["symbol"],
+            )
+        )
+        return [
+            app_commands.Choice(
+                name=f"{stock['symbol']} - {stock['company_name']}"[:100],
+                value=stock["symbol"],
+            )
+            for stock in matches[:25]
+        ]
