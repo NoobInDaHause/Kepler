@@ -1,5 +1,5 @@
 {
-  "name": "StockMarket",
+  "name": "Economy",
   "authors": ["NoobInDaHause"],
-  "requirements": ["emoji"]
+  "requirements": []
 }

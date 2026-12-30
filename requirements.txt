@@ -1,6 +1,7 @@
 discord.py[voice]
 aiosqlite
 aiohttp
+emoji
 packaging
 python-dotenv
 orjson
