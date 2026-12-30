@@ -17,10 +17,7 @@ from quickchart import QuickChart
 from keplerbot import Kepler, KeplerInteraction
 from utilities.checks import bot_has_permissions, is_owner
 
-from .stockmarket_data_manager import (
-    StockMarketDataBase,
-    StockMarketError,
-)
+from .stockmarket_data_manager import StockMarketDataBase, StockMarketError
 
 if TYPE_CHECKING:
     from cogs.economy.economy import Economy

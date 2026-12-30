@@ -66,7 +66,9 @@ class StockMarketDataBase(DataManager):
                 "Stock symbols must be 1-5 ASCII letters or numbers."
             )
         if not company_name or len(company_name) > 100:
-            raise StockMarketError("Company names must be between 1 and 100 characters.")
+            raise StockMarketError(
+                "Company names must be between 1 and 100 characters."
+            )
         if base_price_cents <= 0:
             raise StockMarketError("Starting price must be greater than zero.")
         if issued_shares <= 0:
@@ -113,11 +115,7 @@ class StockMarketDataBase(DataManager):
         issued_shares: Optional[int],  # noqa: UP045
     ) -> MarketStock:
         symbol = symbol.strip().upper()
-        if (
-            company_name is None
-            and base_price_cents is None
-            and issued_shares is None
-        ):
+        if company_name is None and base_price_cents is None and issued_shares is None:
             raise StockMarketError("Provide at least one stock field to update.")
         if company_name is not None:
             company_name = company_name.strip()

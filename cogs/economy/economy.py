@@ -46,7 +46,9 @@ class Economy(commands.GroupCog, group_name="economy"):
     async def get_balance(self, user_id: int) -> float:
         return await self.db.get_balance(user_id)
 
-    async def withdraw(self, user_id: int, amount: float) -> Optional[float]:  # noqa: UP045
+    async def withdraw(
+        self, user_id: int, amount: float
+    ) -> Optional[float]:  # noqa: UP045
         return await self.db.withdraw(user_id, amount)
 
     async def deposit(self, user_id: int, amount: float) -> float:
@@ -72,7 +74,9 @@ class Economy(commands.GroupCog, group_name="economy"):
         if self._is_unicode_symbol(symbol) and symbol not in EMOJI_DATA:
             transformed_symbol = symbol
         else:
-            transformed_symbol = await _EmojiTransformer().transform(interaction, symbol)
+            transformed_symbol = await _EmojiTransformer().transform(
+                interaction, symbol
+            )
 
         try:
             self.currency_symbol = await self.db.set_currency_symbol(

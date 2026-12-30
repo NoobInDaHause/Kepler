@@ -1,8 +1,8 @@
 from __future__ import annotations
 
 import re
-from datetime import datetime, timedelta
-from typing import TYPE_CHECKING, List, Union, Optional, Collection
+from datetime import timedelta
+from typing import TYPE_CHECKING, Union
 
 import discord
 from discord import app_commands
