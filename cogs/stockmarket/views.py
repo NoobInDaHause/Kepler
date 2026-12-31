@@ -4,7 +4,7 @@ import asyncio
 import contextlib
 from datetime import datetime, timezone
 from io import BytesIO
-from typing import TYPE_CHECKING, TypedDict, Self, Optional
+from typing import TYPE_CHECKING, Optional, Self, TypedDict
 
 import discord
 import requests

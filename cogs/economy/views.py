@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import contextlib
-from typing import TYPE_CHECKING, Self, Optional, Union
+from typing import TYPE_CHECKING, Optional, Self
 
 import discord
 

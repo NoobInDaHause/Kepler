@@ -1,4 +1,4 @@
-from typing import Optional, TypedDict, List
+from typing import List, Optional, TypedDict
 
 import aiosqlite
 
