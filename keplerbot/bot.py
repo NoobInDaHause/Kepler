@@ -193,13 +193,13 @@ class Kepler(commands.AutoShardedBot):
             self.log.info(
                 "Loaded cog%s: %s",
                 "s" if len(cog_names) > 1 else "",
-                discord.utils._human_join(cog_names.sort(), final="and"),
+                discord.utils._human_join(sorted(cog_names), final="and"),
             )
         if self.unloaded_cogs:
             self.log.info(
                 "Unloaded cog%s: %s",
                 "s" if len(self.unloaded_cogs) > 1 else "",
-                discord.utils._human_join(self.unloaded_cogs.sort(), final="and"),
+                discord.utils._human_join(sorted(self.unloaded_cogs), final="and"),
             )
 
     def _order_cog_folders(
