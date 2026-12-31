@@ -259,9 +259,7 @@ class StockMarketView(discord.ui.View):
 
     @discord.ui.button(emoji="✖", label=discord.ButtonStyle.danger)
     async def close_button(
-        self,
-        interaction: KeplerInteraction,
-        _button: discord.ui.Button[Self]
+        self, interaction: KeplerInteraction, _button: discord.ui.Button[Self]
     ) -> None:
         await interaction.response.defer()
         self.stop()
