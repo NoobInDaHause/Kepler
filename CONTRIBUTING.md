@@ -116,7 +116,7 @@ Contains the bot's individual features and slash commands.
 
 When adding a new bot feature, it will generally belong in its own Cog.
 
-Each Cog folder should contain an `__init__.py`, its implementation modules, and an `info.json` file containing metadata and optional package requirements.
+Each Cog folder should contain an `__init__.py`, its implementation modules, and an `info.json` file containing metadata, a `required_cogs` list (empty when no cogs are required), and optional package requirements.
 
 ### `keplerbot/`
 

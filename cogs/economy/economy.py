@@ -1,5 +1,6 @@
 import logging
 import unicodedata
+from typing import Optional
 
 from discord import app_commands
 from discord.ext import commands
@@ -47,7 +48,7 @@ class Economy(commands.GroupCog, group_name="economy"):
     async def get_balance(self, user_id: int) -> float:
         return await self.db.get_balance(user_id)
 
-    async def withdraw(self, user_id: int, amount: float) -> float | None:
+    async def withdraw(self, user_id: int, amount: float) -> Optional[float]:
         return await self.db.withdraw(user_id, amount)
 
     async def deposit(self, user_id: int, amount: float) -> float:

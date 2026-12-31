@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import contextlib
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Self, Optional, Union
 
 import discord
 
@@ -18,7 +18,7 @@ class EconomySettingsView(discord.ui.View):
         super().__init__(timeout=300)
         self.cog = cog
         self.interaction = interaction
-        self.message: discord.InteractionMessage | None = None
+        self.message: Optional[discord.InteractionMessage] = None
 
     async def start(self) -> None:
         self.message = await self.interaction.response_or_followup(
@@ -42,7 +42,7 @@ class EconomySettingsView(discord.ui.View):
     async def set_currency_button(
         self,
         interaction: KeplerInteraction,
-        _button: discord.ui.Button[EconomySettingsView],
+        _button: discord.ui.Button[Self],
     ) -> None:
         await interaction.response.send_modal(CurrencySymbolModal(self.cog, self))
 

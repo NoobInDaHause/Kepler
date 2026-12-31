@@ -6,7 +6,7 @@ import sys
 from datetime import datetime, timezone
 from importlib.metadata import PackageNotFoundError, distribution
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Union, cast
+from typing import Any, Dict, List, Optional, Set, Union, cast
 
 import aiohttp
 import discord
@@ -159,11 +159,12 @@ class Kepler(commands.AutoShardedBot):
             self.save_settings()
 
         unloaded_cogs = {cog.casefold() for cog in self.unloaded_cogs}
-        for cog_folder in cog_folders:
+        for cog_folder in self._order_cog_folders(cog_folders, unloaded_cogs):
             folder_name = cog_folder.name
             if folder_name.casefold() in unloaded_cogs:
                 continue
             try:
+                self.ensure_cog_dependencies(folder_name)
                 await self.ensure_cog_requirements(folder_name)
                 await self.load_extension(f"cogs.{folder_name}")
             except (
@@ -192,23 +193,92 @@ class Kepler(commands.AutoShardedBot):
             self.log.info(
                 "Loaded cog%s: %s",
                 "s" if len(cog_names) > 1 else "",
-                discord.utils._human_join(cog_names, final="and"),
+                discord.utils._human_join(cog_names.sort(), final="and"),
             )
         if self.unloaded_cogs:
             self.log.info(
                 "Unloaded cog%s: %s",
                 "s" if len(self.unloaded_cogs) > 1 else "",
-                discord.utils._human_join(self.unloaded_cogs, final="and"),
+                discord.utils._human_join(self.unloaded_cogs.sort(), final="and"),
+            )
+
+    def _order_cog_folders(
+        self, cog_folders: List[Path], unloaded_cogs: Set[str]
+    ) -> List[Path]:
+        pending = list(cog_folders)
+        ordered = []
+        available_cogs = {folder.name.casefold() for folder in cog_folders}
+        scheduled_cogs = set()
+
+        while pending:
+            ready = []
+            for folder in pending:
+                try:
+                    required_cogs = self.get_required_cogs(folder.name)
+                except (OSError, ValueError):
+                    ready.append(folder)
+                    continue
+
+                if all(
+                    required.casefold() in scheduled_cogs
+                    or required.casefold() in unloaded_cogs
+                    or required.casefold() not in available_cogs
+                    for required in required_cogs
+                ):
+                    ready.append(folder)
+
+            if not ready:
+                ordered.extend(pending)
+                break
+
+            for folder in ready:
+                ordered.append(folder)
+                pending.remove(folder)
+                scheduled_cogs.add(folder.name.casefold())
+
+        return ordered
+
+    def _get_cog_metadata(self, cog_name: str) -> Optional[Dict[str, Any]]:
+        info_path = Path(__file__).parents[1] / "cogs" / cog_name / "info.json"
+        if not info_path.is_file():
+            return None
+
+        info = orjson.loads(info_path.read_bytes())
+        if not isinstance(info, dict):
+            raise ValueError(f"Invalid cog metadata in {info_path}.")
+        return info
+
+    def get_required_cogs(self, cog_name: str) -> List[str]:
+        info_path = Path(__file__).parents[1] / "cogs" / cog_name / "info.json"
+        info = self._get_cog_metadata(cog_name)
+        if info is None:
+            return []
+
+        required_cogs = info.get("required_cogs", [])
+        if not isinstance(required_cogs, list) or any(
+            not isinstance(required_cog, str) or not required_cog.strip()
+            for required_cog in required_cogs
+        ):
+            raise ValueError(f"Invalid required_cogs metadata in {info_path}.")
+        return required_cogs
+
+    def ensure_cog_dependencies(self, cog_name: str) -> None:
+        loaded_extensions = {extension.casefold() for extension in self.extensions}
+        if missing_cogs := [
+            required_cog
+            for required_cog in self.get_required_cogs(cog_name)
+            if f"cogs.{required_cog}".casefold() not in loaded_extensions
+        ]:
+            missing = discord.utils._human_join(missing_cogs, final="and")
+            raise RuntimeError(
+                f"Cannot load cog {cog_name}: required cog(s) not loaded: {missing}."
             )
 
     async def ensure_cog_requirements(self, cog_name: str) -> None:
         info_path = Path(__file__).parents[1] / "cogs" / cog_name / "info.json"
-        if not info_path.is_file():
+        info = self._get_cog_metadata(cog_name)
+        if info is None:
             return
-
-        info = orjson.loads(info_path.read_bytes())
-        if not isinstance(info, dict):
-            raise ValueError(f"Invalid requirements metadata in {info_path}.")
 
         requirements = info.get("requirements", [])
         if not isinstance(requirements, list) or any(

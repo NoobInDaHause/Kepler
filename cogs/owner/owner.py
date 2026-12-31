@@ -55,11 +55,13 @@ class Owner(commands.Cog):
         try:
             existing_cogs = dict(self.bot.cogs)
             if action == "load":
+                self.bot.ensure_cog_dependencies(cog_name)
                 await self.bot.ensure_cog_requirements(cog_name)
                 await self.bot.load_extension(extension)
             elif action == "unload":
                 await self.bot.unload_extension(extension)
             else:
+                self.bot.ensure_cog_dependencies(cog_name)
                 await self.bot.ensure_cog_requirements(cog_name)
                 await self.bot.reload_extension(extension)
 

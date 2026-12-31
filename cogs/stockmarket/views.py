@@ -4,7 +4,7 @@ import asyncio
 import contextlib
 from datetime import datetime, timezone
 from io import BytesIO
-from typing import TYPE_CHECKING, TypedDict
+from typing import TYPE_CHECKING, TypedDict, Self, Optional
 
 import discord
 import requests
@@ -39,7 +39,7 @@ class StockMarketView(discord.ui.View):
         self.interaction = interaction
         self.stocks: list[MarketStock] = []
         self.index = 0
-        self.message: discord.InteractionMessage | None = None
+        self.message: Optional[discord.InteractionMessage] = None
 
     async def start(self) -> None:
         await self.interaction.response.defer(thinking=True)
@@ -138,7 +138,7 @@ class StockMarketView(discord.ui.View):
 
     async def refresh_stocks(
         self,
-        preserve_symbol: str | None = None,
+        preserve_symbol: Optional[str] = None,
     ) -> None:
         self.stocks = await self.cog.db.get_market()
         if preserve_symbol is not None:
@@ -158,7 +158,7 @@ class StockMarketView(discord.ui.View):
 
     async def build_page(
         self,
-    ) -> tuple[discord.Embed, discord.File | None]:
+    ) -> tuple[discord.Embed, Optional[discord.File]]:
         await self.refresh_stocks(
             self.stocks[self.index]["symbol"] if self.stocks else None
         )
@@ -249,38 +249,38 @@ class StockMarketView(discord.ui.View):
             view=self,
         )
 
-    @discord.ui.button(label="Previous", style=discord.ButtonStyle.secondary)
+    @discord.ui.button(emoji="⬅️", style=discord.ButtonStyle.secondary)
     async def previous_button(
         self,
         interaction: KeplerInteraction,
-        _button: discord.ui.Button[StockMarketView],
+        _button: discord.ui.Button[Self],
     ) -> None:
         await self._navigate(interaction, -1)
 
-    @discord.ui.button(label="Next", style=discord.ButtonStyle.secondary)
+    @discord.ui.button(emoji="➡️", style=discord.ButtonStyle.secondary)
     async def next_button(
         self,
         interaction: KeplerInteraction,
-        _button: discord.ui.Button[StockMarketView],
+        _button: discord.ui.Button[Self],
     ) -> None:
         await self._navigate(interaction, 1)
 
-    @discord.ui.button(label="Buy", style=discord.ButtonStyle.success)
+    @discord.ui.button(label="Buy", emoji="🪎", style=discord.ButtonStyle.success)
     async def buy_button(
         self,
         interaction: KeplerInteraction,
-        _button: discord.ui.Button[StockMarketView],
+        _button: discord.ui.Button[Self],
     ) -> None:
         symbol = self.stocks[self.index]["symbol"]
         await interaction.response.send_modal(
             StockTradeModal(self.cog, self, symbol, "buy")
         )
 
-    @discord.ui.button(label="Sell", style=discord.ButtonStyle.danger)
+    @discord.ui.button(label="Sell", emoji="💰", style=discord.ButtonStyle.danger)
     async def sell_button(
         self,
         interaction: KeplerInteraction,
-        _button: discord.ui.Button[StockMarketView],
+        _button: discord.ui.Button[Self],
     ) -> None:
         symbol = self.stocks[self.index]["symbol"]
         await interaction.response.send_modal(
@@ -353,7 +353,7 @@ class StockMarketAdminView(discord.ui.View):
         super().__init__(timeout=300)
         self.cog = cog
         self.interaction = interaction
-        self.message: discord.InteractionMessage | None = None
+        self.message: Optional[discord.InteractionMessage] = None
 
     async def start(self) -> None:
         self.message = await self.interaction.response_or_followup(
@@ -386,6 +386,30 @@ class StockMarketAdminView(discord.ui.View):
         if self.message is not None:
             await self.message.edit(embed=await self.build_embed(), view=self)
 
+    @discord.ui.button(label="Add stock", style=discord.ButtonStyle.success)
+    async def add_button(
+        self,
+        interaction: KeplerInteraction,
+        _button: discord.ui.Button[Self],
+    ) -> None:
+        await interaction.response.send_modal(StockAddModal(self.cog, self))
+
+    @discord.ui.button(label="Edit stock", style=discord.ButtonStyle.primary)
+    async def edit_button(
+        self,
+        interaction: KeplerInteraction,
+        _button: discord.ui.Button[Self],
+    ) -> None:
+        await interaction.response.send_modal(StockEditModal(self.cog, self))
+
+    @discord.ui.button(label="Remove stock", style=discord.ButtonStyle.danger)
+    async def remove_button(
+        self,
+        interaction: KeplerInteraction,
+        _button: discord.ui.Button[Self],
+    ) -> None:
+        await interaction.response.send_modal(StockRemoveModal(self.cog, self))
+
     async def interaction_check(self, interaction: KeplerInteraction) -> bool:
         if not interaction.user or interaction.user.id != self.interaction.user.id:
             await interaction.response_or_followup(
@@ -401,30 +425,6 @@ class StockMarketAdminView(discord.ui.View):
         if self.message is not None:
             with contextlib.suppress(discord.errors.NotFound):
                 await self.message.edit(view=self)
-
-    @discord.ui.button(label="Add stock", style=discord.ButtonStyle.success)
-    async def add_button(
-        self,
-        interaction: KeplerInteraction,
-        _button: discord.ui.Button[StockMarketAdminView],
-    ) -> None:
-        await interaction.response.send_modal(StockAddModal(self.cog, self))
-
-    @discord.ui.button(label="Edit stock", style=discord.ButtonStyle.primary)
-    async def edit_button(
-        self,
-        interaction: KeplerInteraction,
-        _button: discord.ui.Button[StockMarketAdminView],
-    ) -> None:
-        await interaction.response.send_modal(StockEditModal(self.cog, self))
-
-    @discord.ui.button(label="Remove stock", style=discord.ButtonStyle.danger)
-    async def remove_button(
-        self,
-        interaction: KeplerInteraction,
-        _button: discord.ui.Button[StockMarketAdminView],
-    ) -> None:
-        await interaction.response.send_modal(StockRemoveModal(self.cog, self))
 
 
 class StockAddModal(discord.ui.Modal):

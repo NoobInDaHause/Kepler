@@ -1,4 +1,4 @@
-from typing import Optional, TypedDict
+from typing import Optional, TypedDict, List
 
 import aiosqlite
 
@@ -238,7 +238,7 @@ class StockMarketDataBase(DataManager):
         numerator = base_price_cents * (issued_shares + 4 * owned_shares)
         return (numerator + issued_shares // 2) // issued_shares
 
-    async def get_market(self) -> list[MarketStock]:
+    async def get_market(self) -> List[MarketStock]:
         rows = await self.execute(
             """
             SELECT symbol, company_name, base_price_cents, issued_shares, owned_shares
@@ -258,7 +258,7 @@ class StockMarketDataBase(DataManager):
             for symbol, company, base_price, issued, owned in rows
         ]
 
-    async def get_holdings(self, user_id: int) -> list[PortfolioHolding]:
+    async def get_holdings(self, user_id: int) -> List[PortfolioHolding]:
         rows = await self.execute(
             """
             SELECT h.symbol, s.company_name, h.shares, s.base_price_cents,

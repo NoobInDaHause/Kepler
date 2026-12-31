@@ -4,7 +4,7 @@ import asyncio
 import logging
 from decimal import ROUND_HALF_UP, Decimal
 from time import time_ns
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Dict, List, Optional
 
 import discord
 from discord import app_commands
@@ -29,7 +29,7 @@ class StockMarket(commands.GroupCog, group_name="stockmarket"):
         self.db = StockMarketDataBase(self.__class__.__name__)
         self.log = logging.getLogger(f"Kepler.{self.__class__.__name__}")
         self.trade_lock = asyncio.Lock()
-        self._price_history: dict[str, list[PricePoint]] = {}
+        self._price_history: Dict[str, List[PricePoint]] = {}
 
     def _format_currency(self, amount_cents: int) -> str:
         economy = self._get_economy()
@@ -78,7 +78,7 @@ class StockMarket(commands.GroupCog, group_name="stockmarket"):
             "points": self._price_history[symbol].copy(),
         }
 
-    def _get_economy(self) -> Economy | None:
+    def _get_economy(self) -> Optional[Economy]:
         return self.bot.get_cog("Economy")
 
     async def _respond_error(
@@ -176,9 +176,9 @@ class StockMarket(commands.GroupCog, group_name="stockmarket"):
         self,
         interaction: KeplerInteraction,
         symbol: str,
-        company_name: str | None = None,
-        starting_price: float | None = None,
-        shares: int | None = None,
+        company_name: Optional[str] = None,
+        starting_price: Optional[float] = None,
+        shares: Optional[int] = None,
     ) -> bool:
         try:
             stock = await self.db.edit_stock(

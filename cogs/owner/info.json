@@ -1,5 +1,6 @@
 {
   "name": "Owner",
   "authors": ["NoobInDaHause"],
+  "required_cogs": [],
   "requirements": ["amari"]
 }
