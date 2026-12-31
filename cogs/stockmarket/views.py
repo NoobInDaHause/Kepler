@@ -257,7 +257,7 @@ class StockMarketView(discord.ui.View):
     ) -> None:
         await self._navigate(interaction, -1)
 
-    @discord.ui.button(emoji="✖", label=discord.ButtonStyle.danger)
+    @discord.ui.button(emoji="✖", style=discord.ButtonStyle.danger)
     async def close_button(
         self, interaction: KeplerInteraction, _button: discord.ui.Button[Self]
     ) -> None:
