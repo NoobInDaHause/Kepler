@@ -51,7 +51,7 @@ class Leveling(commands.Cog):
         await self.db.initialize()
         self.bot.add_eval_env_values("leveling", self)
 
-    async def cog_unload(self):
+    async def cog_unload(self) -> None:
         self.bot.remove_eval_env_values("leveling")
 
     @commands.Cog.listener("on_message")

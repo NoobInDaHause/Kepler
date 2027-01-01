@@ -44,6 +44,10 @@ class Economy(commands.GroupCog, group_name="economy"):
     async def cog_load(self) -> None:
         await self.db.initialize()
         self.currency_symbol = await self.db.get_currency_symbol()
+        self.bot.add_eval_env_values("economy", self)
+
+    async def cog_unload(self) -> None:
+        self.bot.remove_eval_env_values("economy")
 
     async def get_balance(self, user_id: int) -> float:
         return await self.db.get_balance(user_id)

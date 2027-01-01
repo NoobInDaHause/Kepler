@@ -50,6 +50,10 @@ class StockMarket(commands.GroupCog, group_name="stockmarket"):
         for stock in await self.db.get_market():
             if stock["symbol"] not in self._price_history:
                 self._record_price(stock["symbol"], stock["price_cents"])
+        self.bot.add_eval_env_values("stockmarket", self)
+
+    async def cog_unload(self) -> None:
+        self.bot.remove_eval_env_values("stockmarket")
 
     def _record_price(self, symbol: str, price_cents: int) -> None:
         points = self._price_history.setdefault(symbol, [])
