@@ -78,13 +78,11 @@ class Economy(commands.GroupCog, group_name="economy"):
         except (BadArgument, ValueError) as error:
             await interaction.response_or_followup(
                 content=str(error),
-                ephemeral=True,
             )
             return False
 
         await interaction.response_or_followup(
             content=f"The global economy currency symbol is now {self.currency_symbol}.",
-            ephemeral=True,
         )
         return True
 

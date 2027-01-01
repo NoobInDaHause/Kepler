@@ -24,7 +24,6 @@ class EconomySettingsView(discord.ui.View):
         self.message = await self.interaction.response_or_followup(
             embed=self.build_embed(),
             view=self,
-            ephemeral=True,
         )
 
     def build_embed(self) -> discord.Embed:
