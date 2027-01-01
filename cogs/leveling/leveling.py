@@ -472,7 +472,7 @@ class Leveling(commands.Cog):
     ) -> None:
         if multiplier < 0 or multiplier > 10.0:
             return await interaction.response_or_followup(
-                content="Multiplier must be between 0 and 10.0.", ephemeral=True
+                content="Multiplier must be between 0 and 10.0."
             )
 
         guild_id = interaction.guild.id
@@ -495,7 +495,6 @@ class Leveling(commands.Cog):
             if not channel:
                 return await interaction.response_or_followup(
                     content="You must specify a channel when target is channel.",
-                    ephemeral=True,
                 )
             chan_mults = guild_data["channel_multipliers"]
             if multiplier <= 1.0:
@@ -517,7 +516,6 @@ class Leveling(commands.Cog):
             if not role:
                 return await interaction.response_or_followup(
                     content="You must specify a role when target is role.",
-                    ephemeral=True,
                 )
             role_mults = guild_data["role_multipliers"]
             if multiplier <= 1.0:
@@ -619,7 +617,6 @@ class Leveling(commands.Cog):
         ):
             return await interaction.response_or_followup(
                 content="Please provide either a channel or a role, but not both.",
-                ephemeral=True,
             )
 
         guild_id = interaction.guild.id

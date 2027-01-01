@@ -36,7 +36,7 @@ class LevelingSettingsModal(discord.ui.Modal):
             self.add_item(text_input)
 
     async def on_submit(self, interaction: KeplerInteraction) -> None:
-        await interaction.response.defer(ephemeral=True, thinking=True)
+        await interaction.response.defer(thinking=True)
         try:
             await self.settings_view.submit_action(
                 interaction,
@@ -122,7 +122,6 @@ class LevelingSettingsView(discord.ui.View):
         self.message = await self.interaction.response_or_followup(
             embed=await self.build_embed(),
             view=self,
-            ephemeral=True,
         )
 
     async def build_embed(self) -> discord.Embed:
@@ -261,7 +260,7 @@ class LevelingSettingsView(discord.ui.View):
             await self.on_timeout()
             return
         if action in {"toggle_leveling", "role_accumulation"}:
-            await interaction.response.defer(ephemeral=True, thinking=True)
+            await interaction.response.defer(thinking=True)
             if action == "toggle_leveling":
                 await self.cog._toggle_leveling(interaction)
             else:
