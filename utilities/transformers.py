@@ -138,7 +138,7 @@ class _EmojiTransformer(app_commands.Transformer):
     async def transform(
         self, interaction: KeplerInteraction, value: str
     ) -> Union[discord.Emoji, str]:
-        ctx = await interaction.client.get_context(interaction)
+        ctx = await interaction.client.get_context(interaction.message)
         if value.strip() in EMOJI_DATA.keys():
             return value.strip()
         try:
