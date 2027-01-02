@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
-from typing import TYPE_CHECKING, Optional, Self, List
+from typing import TYPE_CHECKING, List, Optional, Self
 
 import discord
 
@@ -51,13 +51,12 @@ class EconomySettingsView(discord.ui.View):
         try:
             ans = await interaction.client.wait_for(
                 "message",
-                check=lambda m: m.author.id == interaction.user.id and m.channel.id == interaction.channel.id,
+                check=lambda m: m.author.id == interaction.user.id
+                and m.channel.id == interaction.channel.id,
                 timeout=60,
             )
         except asyncio.TimeoutError:
-            await m.edit(
-                content="You took too long to respond."
-            )
+            await m.edit(content="You took too long to respond.")
             await m.delete(delay=5)
             return
 
@@ -87,5 +86,3 @@ class EconomySettingsView(discord.ui.View):
         if self.message is not None:
             with contextlib.suppress(discord.errors.NotFound):
                 await self.message.edit(view=self)
-
-
