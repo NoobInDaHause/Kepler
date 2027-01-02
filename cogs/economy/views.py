@@ -1,7 +1,8 @@
 from __future__ import annotations
 
+import asyncio
 import contextlib
-from typing import TYPE_CHECKING, Optional, Self
+from typing import TYPE_CHECKING, Optional, Self, List
 
 import discord
 
@@ -12,7 +13,7 @@ if TYPE_CHECKING:
 
 
 class EconomySettingsView(discord.ui.View):
-    children: list[discord.ui.Button]
+    children: List[discord.ui.Button]
 
     def __init__(self, cog: Economy, interaction: KeplerInteraction):
         super().__init__(timeout=300)
@@ -43,7 +44,33 @@ class EconomySettingsView(discord.ui.View):
         interaction: KeplerInteraction,
         _button: discord.ui.Button[Self],
     ) -> None:
-        await interaction.response.send_modal(CurrencySymbolModal(self.cog, self))
+        m = await interaction.response_or_followup(
+            content="Please input a symbol, emoji, or custom emoji for the currency.",
+        )
+
+        try:
+            ans = await interaction.client.wait_for(
+                "message",
+                check=lambda m: m.author.id == interaction.user.id and m.channel.id == interaction.channel.id,
+                timeout=60,
+            )
+        except asyncio.TimeoutError:
+            await m.edit(
+                content="You took too long to respond."
+            )
+            await m.delete(delay=5)
+            return
+
+        if not ans.content():
+            await ans.delete()
+            await m.delete()
+            return
+
+        if await self.cog._set_currency_symbol(interaction, ans.content):
+            await self.refresh_message()
+
+        await m.delete()
+        await ans.delete()
 
     async def interaction_check(self, interaction: KeplerInteraction) -> bool:
         if not interaction.user or interaction.user.id != self.interaction.user.id:
@@ -62,18 +89,3 @@ class EconomySettingsView(discord.ui.View):
                 await self.message.edit(view=self)
 
 
-class CurrencySymbolModal(discord.ui.Modal):
-    def __init__(self, cog: Economy, settings_view: EconomySettingsView):
-        super().__init__(title="Set economy currency symbol")
-        self.cog = cog
-        self.settings_view = settings_view
-        self.symbol = discord.ui.TextInput(
-            label="Currency symbol, emoji, or custom emoji",
-            max_length=100,
-            placeholder="For example: $, 💰, or a custom emoji",
-        )
-        self.add_item(self.symbol)
-
-    async def on_submit(self, interaction: KeplerInteraction) -> None:
-        if await self.cog._set_currency_symbol(interaction, self.symbol.value):
-            await self.settings_view.refresh_message()
